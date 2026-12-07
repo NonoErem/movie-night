@@ -1,0 +1,41 @@
+<h2>Who is watching tonight?</h2>
+
+<div class="viewers">
+  @for (member of library.members(); track member.id) {
+    <button type="button" [attr.aria-pressed]="watching().has(member.id)" (click)="toggle(member.id)">
+      {{ member.name }}
+    </button>
+  } @empty {
+    <p>Add family members above first.</p>
+  }
+</div>
+
+@if (results.error()) {
+  <p role="alert">Could not get suggestions. Check that the API is running.</p>
+} @else if (results.isLoading()) {
+  <p>Thinking…</p>
+} @else if (watching().size && results.hasValue()) {
+  <ol>
+    @for (suggestion of results.value().suggestions; track suggestion.film.id) {
+      <li>
+        <h3>{{ suggestion.film.title }}</h3>
+        <ul>
+          @for (reason of suggestion.reasons; track reason) {
+            <li>{{ reason }}</li>
+          }
+        </ul>
+      </li>
+    } @empty {
+      <p>No suggestion. Add more films to the watchlist.</p>
+    }
+  </ol>
+
+  @if (results.value().ruledOut.length) {
+    <h3>Not tonight</h3>
+    <ul>
+      @for (item of results.value().ruledOut; track item.film.id) {
+        <li>{{ item.film.title }}: {{ item.reason }}</li>
+      }
+    </ul>
+  }
+}

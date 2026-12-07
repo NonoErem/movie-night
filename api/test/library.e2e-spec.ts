@@ -1,0 +1,65 @@
+import type { INestApplication } from '@nestjs/common';
+import { Test } from '@nestjs/testing';
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import request from 'supertest';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { AppModule } from '../src/app.module.js';
+
+describe('Library API (e2e)', () => {
+  const folder = mkdtempSync(join(tmpdir(), 'movie-night-'));
+  const film = { id: -1, title: 'Spirited Away', year: 2001, overview: 'Spirits.', genres: ['Animation'] };
+  let app: INestApplication;
+  let memberId: string;
+
+  const http = () => request(app.getHttpServer());
+
+  beforeAll(async () => {
+    process.env.LIBRARY_FILE = join(folder, 'library.json');
+    const moduleRef = await Test.createTestingModule({ imports: [AppModule] }).compile();
+    app = moduleRef.createNestApplication();
+    app.setGlobalPrefix('api');
+    await app.init();
+  });
+
+  afterAll(async () => {
+    await app.close();
+    delete process.env.LIBRARY_FILE;
+    rmSync(folder, { recursive: true, force: true });
+  });
+
+  it('adds a member once', async () => {
+    const res = await http().post('/api/library/members').send({ name: ' Sam ' }).expect(201);
+    memberId = res.body.members[0].id;
+    expect(res.body.members[0].name).toBe('Sam');
+    await http().post('/api/library/members').send({ name: 'sam' }).expect(409);
+    await http().post('/api/library/members').send({}).expect(400);
+  });
+
+  it('stores ratings and the watchlist, then drops unused films', async () => {
+    const rating = `/api/library/films/-1/ratings/${memberId}`;
+    await http().put('/api/library/films/-1/watchlist').send({ film, onWatchlist: true }).expect(200);
+    await http().put(rating).send({ film, stars: 4 }).expect(200);
+
+    const saved = await http().get('/api/library').expect(200);
+    expect(saved.body.entries).toEqual([{ film, onWatchlist: true, ratings: { [memberId]: 4 } }]);
+
+    await http().put(rating).send({ film, stars: null }).expect(200);
+    const res = await http().put('/api/library/films/-1/watchlist').send({ film, onWatchlist: false });
+    expect(res.body.entries).toEqual([]);
+  });
+
+  it('suggests from the watchlist for the people watching', async () => {
+    await http().put('/api/library/films/-1/watchlist').send({ film, onWatchlist: true }).expect(200);
+    const res = await http().get(`/api/recommendations?members=${memberId}`).expect(200);
+    expect(res.body.suggestions[0].film.title).toBe('Spirited Away');
+    await http().get('/api/recommendations').expect(400);
+  });
+
+  it('rejects bad input', async () => {
+    await http().put(`/api/library/films/-1/ratings/${memberId}`).send({ film, stars: 9 }).expect(400);
+    await http().put('/api/library/films/-1/ratings/nobody').send({ film, stars: 3 }).expect(404);
+    await http().put('/api/library/films/-2/watchlist').send({ film, onWatchlist: true }).expect(400);
+  });
+});

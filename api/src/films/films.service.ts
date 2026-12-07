@@ -1,0 +1,58 @@
+import { BadGatewayException, Injectable } from '@nestjs/common';
+import type { Film, FilmSearchResult } from './film.js';
+import { SAMPLE_FILMS } from './sample-films.js';
+import { genreNames } from './tmdb-genres.js';
+
+interface TmdbMovie {
+  id: number;
+  title: string;
+  release_date?: string;
+  overview: string;
+  genre_ids?: number[];
+}
+
+/** Lowercases and strips accents, so "amelie" finds "Amélie". */
+const normalize = (text: string) =>
+  text.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase();
+
+@Injectable()
+export class FilmsService {
+  async search(query: string): Promise<FilmSearchResult> {
+    const token = process.env.TMDB_READ_TOKEN;
+    const q = query.trim();
+
+    if (!token) {
+      const needle = normalize(q);
+      return {
+        source: 'sample',
+        films: SAMPLE_FILMS.filter((film) => normalize(film.title).includes(needle)),
+      };
+    }
+
+    // TMDB has no "list everything" search, so an empty query returns nothing.
+    return { source: 'tmdb', films: q ? await this.searchTmdb(q, token) : [] };
+  }
+
+  private async searchTmdb(query: string, token: string): Promise<Film[]> {
+    const url = new URL('https://api.themoviedb.org/3/search/movie');
+    url.searchParams.set('query', query);
+
+    const response = await fetch(url, {
+      headers: { Authorization: `Bearer ${token}` },
+      signal: AbortSignal.timeout(5000),
+    }).catch(() => null);
+
+    if (!response?.ok) {
+      throw new BadGatewayException('The film database is not responding.');
+    }
+
+    const body = (await response.json()) as { results: TmdbMovie[] };
+    return body.results.map((movie) => ({
+      id: movie.id,
+      title: movie.title,
+      year: movie.release_date ? Number(movie.release_date.slice(0, 4)) : null,
+      overview: movie.overview,
+      genres: genreNames(movie.genre_ids ?? []),
+    }));
+  }
+}

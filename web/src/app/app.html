@@ -1,0 +1,32 @@
+<main>
+  <h1>Movie Night</h1>
+
+  <nav>
+    <a routerLink="/" routerLinkActive="active" [routerLinkActiveOptions]="{ exact: true }">Search</a>
+    <a routerLink="/our-films" routerLinkActive="active">Our films</a>
+    <a routerLink="/tonight" routerLinkActive="active">Tonight</a>
+  </nav>
+
+  <div class="members">
+    <span>I am:</span>
+    @for (member of library.members(); track member.id) {
+      <button
+        type="button"
+        [attr.aria-pressed]="member.id === library.currentMember()?.id"
+        (click)="library.selectMember(member.id)"
+      >
+        {{ member.name }}
+      </button>
+    }
+    <form (submit)="add($event, name)">
+      <input #name maxlength="30" aria-label="New family member" placeholder="Add a name" />
+      <button type="submit">Add</button>
+    </form>
+  </div>
+
+  @if (library.error()) {
+    <p role="alert">{{ library.error() }}</p>
+  }
+
+  <router-outlet />
+</main>

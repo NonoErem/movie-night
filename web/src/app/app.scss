@@ -1,0 +1,5 @@
+main { max-width: 40rem; margin: 0 auto; padding: 1.5rem; }
+nav { display: flex; gap: 1rem; margin-bottom: 1rem; }
+nav .active { font-weight: bold; }
+.members, form { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; }
+.members input { width: 9rem; }

@@ -1,0 +1,41 @@
+<h2>{{ film().title }} @if (film().year) { <small>{{ film().year }}</small> }</h2>
+@if (film().genres.length) {
+  <small>{{ film().genres.join(' · ') }}</small>
+}
+<p>{{ film().overview }}</p>
+
+<div class="actions">
+  <button
+    type="button"
+    [attr.aria-pressed]="onWatchlist()"
+    (click)="library.setWatchlist(film(), !onWatchlist())"
+  >
+    {{ onWatchlist() ? 'On watchlist ✓' : 'Add to watchlist' }}
+  </button>
+
+  @if (library.currentMember()) {
+    <span role="group" [attr.aria-label]="'Your rating for ' + film().title">
+      @for (star of stars; track star) {
+        <button
+          type="button"
+          class="star"
+          [attr.aria-label]="star + ' out of 5'"
+          [attr.aria-pressed]="star === myRating()"
+          (click)="rate(star)"
+        >
+          {{ star <= myRating() ? '★' : '☆' }}
+        </button>
+      }
+    </span>
+  } @else {
+    <small>Choose who you are to rate.</small>
+  }
+</div>
+
+@if (allRatings().length) {
+  <small>
+    @for (rating of allRatings(); track rating.name) {
+      <span class="rating">{{ rating.name }}: {{ rating.stars }}★</span>
+    }
+  </small>
+}

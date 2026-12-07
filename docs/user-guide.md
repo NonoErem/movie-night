@@ -1,0 +1,90 @@
+# User guide
+
+Movie Night helps you choose a film that suits the people watching.
+
+## 1. Install and start
+
+You need [Node.js](https://nodejs.org/) 22.15 or newer. Open two terminals in the project folder.
+
+Terminal 1, the API:
+
+```powershell
+cd api
+npm install
+npm run start:dev
+```
+
+Terminal 2, the website:
+
+```powershell
+cd web
+npm install
+npm start
+```
+
+Open http://localhost:4200. Keep both terminals running. Press `Ctrl+C` in each to stop.
+
+You only need `npm install` the first time, or after the dependencies change.
+
+## 2. Add your family
+
+1. Type a name in **Add a name** (30 characters at most) and click **Add**.
+2. Repeat for each person.
+3. Next to **I am:**, click your own name. Your browser remembers it.
+
+Two people cannot have the same name.
+
+## 3. Find and rate films
+
+- On **Search**, type a title and click **Search**.
+- Click **Add to watchlist** for films you want to watch. Click again to remove it.
+- Click a star to rate a film you have seen, from 1 to 5. Click your current rating to remove it.
+
+Rate films you disliked too. That is how the app learns what to avoid.
+
+**Our films** shows the watchlist, then the films that are rated but not on it.
+
+## 4. Choose tonight's film
+
+1. Open **Tonight**.
+2. Click everyone who is watching.
+
+You get your watchlist ranked, best first, with the reasons. Films someone would probably
+dislike are listed under **Not tonight**.
+
+Tips for better suggestions:
+
+- Each person should rate around ten films, across different genres.
+- Put several films on the watchlist. Only those are suggested.
+
+## 5. Use real film data (optional)
+
+Without a key, the app only knows 8 sample films.
+
+1. Create an account on [TMDB](https://www.themoviedb.org/signup).
+2. In your account settings, open **API**, request a key and copy the **API Read Access Token**.
+3. Copy `api/.env.example` to `api/.env` and paste the token after `TMDB_READ_TOKEN=`.
+4. Stop the API with `Ctrl+C` and start it again.
+
+Keep the token private. Git already ignores `.env`.
+
+## Your data
+
+Everything is saved in `api/data/library.json` on this computer.
+
+- **Back up:** copy that file.
+- **Start over:** delete it.
+- **Rename or remove a person:** there is no button yet. Stop the API and edit the file.
+
+There is no sign-in, so anyone using the app can rate as anyone. Do not put it online as it is.
+
+## Problems
+
+| What you see | What to do |
+|---|---|
+| "Could not reach the API" or "Search failed" | Check that terminal 1 is running without errors. |
+| `Cannot read properties of null (reading 'edgesOut')` | Run `npx -y npm@11 install` instead of `npm install`. |
+| "The film database is not responding" | Check your internet connection and the TMDB token. |
+| Port 3000 or 4200 already in use | Stop the other program, or the earlier copy of the app. |
+| Only sample films appear | Check that the file is `api/.env`, then restart the API. |
+| A search with an empty box shows nothing | Normal with real data. Type a title. |

@@ -1,0 +1,206 @@
+# Developer guide
+
+How Movie Night is built, and how to change it. To simply use it, see the [user guide](user-guide.md).
+
+## Overview
+
+```mermaid
+flowchart LR
+  B[Angular app<br/>localhost:4200] -->|/api, via dev proxy| A[NestJS API<br/>localhost:3000]
+  A --> F[(data/library.json)]
+  A -->|only if a token is set| T[TMDB]
+```
+
+| Part | Technology | Role |
+|---|---|---|
+| `web/` | Angular 21, standalone components, signals | Screens |
+| `api/` | NestJS 12, TypeScript, ES modules | Rules, storage, TMDB access |
+
+The browser never talks to TMDB directly, so the token stays on the server.
+
+In development, `web/proxy.conf.json` forwards `/api` to port 3000. This is why the web code
+uses relative URLs and the API needs no CORS setup.
+
+## Where things are
+
+```text
+api/src/
+  main.ts                    Loads .env, adds the /api prefix, starts the server
+  app.module.ts              Registers controllers and providers
+  films/
+    film.ts                  Film type
+    films.controller.ts      GET /api/films
+    films.service.ts         Searches TMDB, or the samples without a token
+    sample-films.ts          The 8 offline films (negative ids)
+    tmdb-genres.ts           TMDB genre id to name
+  library/
+    library.ts               Member, LibraryEntry, Library types
+    library.controller.ts    Members, watchlist and ratings routes
+    library.service.ts       Validation and rules
+    library.store.ts         Reads and writes the JSON file
+  recommendations/
+    recommend.ts             Scoring (pure function, no framework)
+    recommendations.controller.ts
+api/test/                    End-to-end tests
+
+web/src/app/
+  app.ts, app.html           Header, navigation, member picker
+  app.routes.ts              The three pages
+  films/                     Search page and Film type
+  library/
+    library.service.ts       Shared state and API calls
+    film-card.*              A film with its watchlist button and stars
+    our-films.ts             "Our films" page
+  tonight/                   "Tonight" page
+```
+
+A **controller** receives a web request, a **service** holds the logic, and a **module** connects them.
+
+## How a click travels
+
+Rating a film:
+
+1. `FilmCard.rate()` calls `LibraryService.rate()` in the web app.
+2. It sends `PUT /api/library/films/:filmId/ratings/:memberId`.
+3. `LibraryController` passes it to the API's `LibraryService`, which validates it.
+4. `LibraryStore` saves the file.
+5. The API returns the **whole library**. The web app replaces its `library` signal,
+   and every screen using it updates.
+
+Returning the whole library keeps the code simple. It would be wasteful with thousands of films.
+
+## Data
+
+```json
+{
+  "members": [{ "id": "a-uuid", "name": "Sam" }],
+  "entries": [
+    {
+      "film": { "id": -1, "title": "Spirited Away", "year": 2001, "overview": "...", "genres": ["Animation"] },
+      "onWatchlist": true,
+      "ratings": { "a-uuid": 4 }
+    }
+  ]
+}
+```
+
+- An entry is deleted when it is off the watchlist and has no ratings.
+- Each entry keeps a copy of the film, so listing films needs no call to TMDB.
+- Sample films have negative ids so they never clash with TMDB ids.
+
+## API
+
+| Method and path | Body or query | Returns |
+|---|---|---|
+| `GET /api/films` | `?q=title` | `{ source, films }` |
+| `GET /api/library` | | Library |
+| `POST /api/library/members` | `{ name }` | Library |
+| `PUT /api/library/films/:filmId/watchlist` | `{ film, onWatchlist }` | Library |
+| `PUT /api/library/films/:filmId/ratings/:memberId` | `{ film, stars }`, `null` removes | Library |
+| `GET /api/recommendations` | `?members=id1,id2` | `{ suggestions, ruledOut }` |
+
+Errors: `400` invalid input, `404` unknown member, `409` name taken, `502` TMDB unavailable.
+
+## How suggestions are scored
+
+The code is in `api/src/recommendations/recommend.ts`. Only watchlist films are considered.
+
+1. **Guess each viewer's rating.** Their own rating if they gave one. Otherwise, for each of
+   the film's genres, average their ratings in that genre, then average those results.
+   With nothing to go on, use 3.
+2. **Veto.** If any viewer's guess is 2 or lower, the film goes to "Not tonight".
+3. **Score** is the group average, minus the share of viewers who already rated it (0 to 1 point).
+4. **Sort** by score, then title.
+
+### Worked example
+
+Sam rated Paddington 2 (Animation, Comedy, Family) 5 and Inception (Action, Science Fiction,
+Thriller) 5. Alex rated them 4 and 1.
+
+| Watchlist film | Sam | Alex | Result |
+|---|---|---|---|
+| Amélie (Comedy, Romance) | 5 | 4 | 4.5 |
+| Spirited Away (Animation, Family, Fantasy) | 5 | 4 | 4.5 |
+| Knives Out (Comedy, Mystery, Thriller) | 5 | (4 + 1) / 2 = 2.5 | 3.8 |
+| Interstellar (Adventure, Drama, Science Fiction) | 5 | 1 | Vetoed |
+
+Genres nobody has rated (Romance, Mystery) are ignored, not counted as 3.
+
+### Known weaknesses
+
+- One rating is enough to form an opinion about a genre.
+- A reason names only the genre furthest from neutral. Knives Out is therefore suggested with
+  "Alex dislikes Thriller", although Alex's overall guess (2.5) is above the veto.
+- Actors, directors and film length are not used.
+
+## Common changes
+
+**Tune the scoring.** Edit `NEUTRAL`, `VETO` or `SEEN_PENALTY` at the top of `recommend.ts`,
+then run `npm test`. Some tests expect exact scores, so update them on purpose.
+
+**Add a sample film.** Add a line to `sample-films.ts` with a new negative id.
+
+**Add a field to a film** (for example `posterUrl`):
+
+1. Add it to `api/src/films/film.ts` and `web/src/app/films/film.ts`. These two are kept in step by hand.
+2. Fill it in `films.service.ts` and `sample-films.ts`.
+3. Copy and validate it in `checkFilm()` in `library.service.ts`, or it is silently dropped.
+4. Handle films already saved without it, as `library.store.ts` does for `genres`.
+5. Show it in `film-card.html`, and update the film objects in the tests.
+
+**Add a page.** Create a component, add it to `app.routes.ts`, and link it in `app.html`.
+
+**Add an API route.** Add a method to a controller. A new controller or service must also be
+listed in `app.module.ts`.
+
+**Move to Firestore.** Replace `library.store.ts`. This is more than a swap: it is synchronous and
+Firestore is not, so `LibraryService` and the controllers must become `async`. The current code
+is safe from overlapping writes only because it is synchronous, so use Firestore transactions.
+
+## Tests and checks
+
+In `api/`:
+
+```powershell
+npm test
+```
+
+```powershell
+npm run test:e2e
+```
+
+```powershell
+npm run lint
+```
+
+```powershell
+npm run build
+```
+
+In `web/`:
+
+```powershell
+npm test -- --watch=false
+```
+
+```powershell
+npm run build
+```
+
+End-to-end tests use a temporary data file, so they leave your own data alone.
+The TMDB code is tested against a fake response, not the real service.
+
+## Things that may surprise you
+
+- API imports end in `.js` (for example `'./film.js'`) although the files are `.ts`.
+  ES modules require it.
+- Settings: `PORT` (default 3000), `TMDB_READ_TOKEN`, `LIBRARY_FILE` (default `data/library.json`).
+  `.env` is read from the folder the API is started in.
+- If you change `PORT`, change `web/proxy.conf.json` too.
+
+## Before putting it online
+
+- Add sign-in. Today anyone who reaches the API can read and change everything.
+- Replace the JSON file: Cloud Run does not keep local files.
+- Limit how often the API can be called.
+- Route `/api` to the API in Firebase Hosting, since the dev proxy only exists locally.

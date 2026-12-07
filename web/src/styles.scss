@@ -1,0 +1,3 @@
+body { margin: 0; font-family: system-ui, sans-serif; }
+input, button { font: inherit; padding: 0.4rem 0.7rem; }
+button[aria-pressed='true']:not(.star) { background: #1f2937; color: white; }

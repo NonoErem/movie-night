@@ -1,0 +1,28 @@
+<section>
+  <p>What are we watching tonight?</p>
+
+  <form (submit)="search($event, box.value)">
+    <input #box type="search" aria-label="Film title" placeholder="Film title" />
+    <button type="submit">Search</button>
+  </form>
+
+  @if (results.error()) {
+    <p role="alert">Search failed. Check that the API is running.</p>
+  } @else if (results.isLoading()) {
+    <p>Searching…</p>
+  } @else if (results.hasValue()) {
+    <ul>
+      @for (film of results.value().films; track film.id) {
+        <li><app-film-card [film]="film" /></li>
+      } @empty {
+        <li>{{ query() ? 'No films found.' : 'Type a title to start.' }}</li>
+      }
+    </ul>
+
+    @if (results.value().source === 'sample') {
+      <footer>Showing sample films.</footer>
+    } @else {
+      <footer>This product uses the TMDB API but is not endorsed or certified by TMDB.</footer>
+    }
+  }
+</section>

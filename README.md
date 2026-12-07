@@ -1,0 +1,35 @@
+# Movie Night
+
+Helps a family pick a film based on who is watching tonight. Built with Angular 21 and NestJS 12.
+
+- **[User guide](docs/user-guide.md):** install it and use it
+- **[Developer guide](docs/developer-guide.md):** how it works and how to change it
+
+## Quick start
+
+You need Node 22.15 or newer. Use two terminals.
+
+```powershell
+cd api
+npm install
+npm run start:dev
+```
+
+```powershell
+cd web
+npm install
+npm start
+```
+
+Then open http://localhost:4200.
+
+## Roadmap
+
+1. [x] Film search
+2. [x] Ratings and a shared watchlist (stored locally for now)
+3. [x] Pick who is watching and get suggestions
+4. [ ] Live voting
+5. [ ] Better suggestions with Gemini embeddings
+6. [ ] Sign-in and Firestore (Firebase Auth), then deploy (Firebase Hosting, Cloud Run)
+
+This product uses the TMDB API but is not endorsed or certified by TMDB.
