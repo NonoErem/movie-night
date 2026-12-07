@@ -57,7 +57,33 @@ Tips for better suggestions:
 - Each person should rate around ten films, across different genres.
 - Put several films on the watchlist. Only those are suggested.
 
-## 5. Use real film data (optional)
+## 5. Vote together
+
+1. On **Tonight**, choose who is watching, then click **Start a vote** (shown when there are
+   at least two suggestions). The top five are on the ballot.
+2. Each voter opens **Tonight**, chooses their name next to **I am:** and picks a film.
+   You can change your pick until the last person has voted.
+3. The winner appears on every screen. A tie goes to the film suggested higher.
+
+One vote runs at a time. Restarting the API ends it.
+
+You can share one device by switching the name between picks.
+
+### Voting from phones (optional)
+
+On a home network you trust, start the website with:
+
+```powershell
+npm start -- --host 0.0.0.0
+```
+
+Then open `http://YOUR-COMPUTER-IP:4200` on each phone, on the same Wi-Fi. `ipconfig` shows
+the IPv4 address. Windows may ask to allow Node.js through the firewall.
+
+There is no sign-in, so anyone on that network can use the app while it runs.
+Never do this on public Wi-Fi.
+
+## 6. Use real film data (optional)
 
 Without a key, the app only knows 8 sample films.
 

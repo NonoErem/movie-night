@@ -1,7 +1,8 @@
-import { httpResource } from '@angular/common/http';
+import { HttpClient, HttpErrorResponse, httpResource } from '@angular/common/http';
 import { Component, computed, inject, signal } from '@angular/core';
 import { Film } from '../films/film';
 import { LibraryService } from '../library/library.service';
+import { VotePanel } from './vote-panel';
 
 interface Recommendations {
   suggestions: { film: Film; score: number; reasons: string[] }[];
@@ -10,6 +11,7 @@ interface Recommendations {
 
 @Component({
   selector: 'app-tonight',
+  imports: [VotePanel],
   templateUrl: './tonight.html',
   styleUrl: './tonight.scss',
 })
@@ -23,6 +25,17 @@ export class Tonight {
   protected readonly results = httpResource<Recommendations>(() =>
     this.ids() ? `/api/recommendations?members=${encodeURIComponent(this.ids())}` : undefined,
   );
+
+  private readonly http = inject(HttpClient);
+  protected readonly voteError = signal('');
+
+  protected startVote(): void {
+    this.voteError.set('');
+    this.http.post('/api/vote', { members: [...this.watching()] }).subscribe({
+      error: (response: HttpErrorResponse) =>
+        this.voteError.set(response.error?.message ?? 'Could not reach the API.'),
+    });
+  }
 
   protected toggle(id: string): void {
     this.watching.update((current) => {

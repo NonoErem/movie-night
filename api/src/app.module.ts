@@ -5,9 +5,11 @@ import { LibraryController } from './library/library.controller.js';
 import { LibraryService } from './library/library.service.js';
 import { LibraryStore } from './library/library.store.js';
 import { RecommendationsController } from './recommendations/recommendations.controller.js';
+import { VoteController } from './vote/vote.controller.js';
+import { VoteService } from './vote/vote.service.js';
 
 @Module({
-  controllers: [FilmsController, LibraryController, RecommendationsController],
-  providers: [FilmsService, LibraryService, LibraryStore],
+  controllers: [FilmsController, LibraryController, RecommendationsController, VoteController],
+  providers: [FilmsService, LibraryService, LibraryStore, VoteService],
 })
 export class AppModule {}

@@ -1,3 +1,5 @@
+<app-vote-panel />
+
 <h2>Who is watching tonight?</h2>
 
 <div class="viewers">
@@ -15,6 +17,13 @@
 } @else if (results.isLoading()) {
   <p>Thinking…</p>
 } @else if (watching().size && results.hasValue()) {
+  @if (results.value().suggestions.length > 1) {
+    <button type="button" (click)="startVote()">Start a vote</button>
+  }
+  @if (voteError()) {
+    <p role="alert">{{ voteError() }}</p>
+  }
+
   <ol>
     @for (suggestion of results.value().suggestions; track suggestion.film.id) {
       <li>
