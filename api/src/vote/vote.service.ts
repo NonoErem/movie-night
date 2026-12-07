@@ -1,9 +1,9 @@
 import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import { BehaviorSubject, type Observable } from 'rxjs';
 import type { Film } from '../films/film.js';
-import { LibraryService } from '../library/library.service.js';
 import type { Member } from '../library/library.js';
-import { recommend } from '../recommendations/recommend.js';
+import type { Suggestion } from '../recommendations/recommend.js';
+import { RecommendationsService } from '../recommendations/recommendations.service.js';
 
 const MAX_CHOICES = 5;
 
@@ -21,6 +21,16 @@ export interface VoteState {
   vote: Vote | null;
 }
 
+/** The top suggestions, always with at least one new film if there is one. */
+function ballot(suggestions: Suggestion[]): Film[] {
+  const top = suggestions.slice(0, MAX_CHOICES);
+  const newFilm = suggestions.find((s) => !s.onWatchlist);
+  if (newFilm && top.every((s) => s.onWatchlist)) {
+    top[top.length === MAX_CHOICES ? MAX_CHOICES - 1 : top.length] = newFilm;
+  }
+  return top.map((s) => s.film);
+}
+
 /** Most votes wins. A tie goes to the film suggested higher. */
 function winner(vote: Vote): Film | null {
   const picks = Object.values(vote.choices);
@@ -34,7 +44,7 @@ function winner(vote: Vote): Film | null {
 export class VoteService {
   private readonly state = new BehaviorSubject<VoteState>({ vote: null });
 
-  constructor(private readonly library: LibraryService) {}
+  constructor(private readonly recommendations: RecommendationsService) {}
 
   /** Emits the current state at once, then every change. */
   changes(): Observable<VoteState> {
@@ -45,19 +55,12 @@ export class VoteService {
     return this.state.value;
   }
 
-  start(memberIds: unknown): VoteState {
-    const library = this.library.get();
-    const voters = Array.isArray(memberIds)
-      ? library.members.filter((m) => memberIds.includes(m.id))
-      : [];
-    if (!voters.length) {
-      throw new BadRequestException('Choose who is watching.');
-    }
-    const films = recommend(library, voters).suggestions.slice(0, MAX_CHOICES).map((s) => s.film);
-    if (!films.length) {
+  async start(memberIds: unknown): Promise<VoteState> {
+    const { viewers, suggestions } = await this.recommendations.forMembers(memberIds);
+    if (!suggestions.length) {
       throw new BadRequestException('There is nothing to vote on. Add films to the watchlist.');
     }
-    return this.publish({ films, voters, choices: {}, winner: null });
+    return this.publish({ films: ballot(suggestions), voters: viewers, choices: {}, winner: null });
   }
 
   choose(memberId: string, filmId: unknown): VoteState {

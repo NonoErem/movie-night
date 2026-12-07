@@ -1,4 +1,5 @@
 .viewers { display: flex; flex-wrap: wrap; gap: 0.5rem; }
 h3 { font-size: 1.05rem; margin: 0.75rem 0 0.25rem; }
 ul { color: #555; padding-left: 1.2rem; }
-ol > li:first-child h3 { font-size: 1.35rem; }
+ol > li { margin-bottom: 1rem; }
+.new { font-size: 0.8rem; color: #b7791f; text-transform: uppercase; }

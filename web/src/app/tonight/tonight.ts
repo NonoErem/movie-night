@@ -1,17 +1,18 @@
 import { HttpClient, HttpErrorResponse, httpResource } from '@angular/common/http';
 import { Component, computed, inject, signal } from '@angular/core';
 import { Film } from '../films/film';
+import { FilmCard } from '../library/film-card';
 import { LibraryService } from '../library/library.service';
 import { VotePanel } from './vote-panel';
 
 interface Recommendations {
-  suggestions: { film: Film; score: number; reasons: string[] }[];
+  suggestions: { film: Film; score: number; reasons: string[]; onWatchlist: boolean }[];
   ruledOut: { film: Film; reason: string }[];
 }
 
 @Component({
   selector: 'app-tonight',
-  imports: [VotePanel],
+  imports: [FilmCard, VotePanel],
   templateUrl: './tonight.html',
   styleUrl: './tonight.scss',
 })
@@ -21,10 +22,13 @@ export class Tonight {
 
   private readonly ids = computed(() => [...this.watching()].sort().join(','));
 
-  /** Stays idle until somebody is selected. */
-  protected readonly results = httpResource<Recommendations>(() =>
-    this.ids() ? `/api/recommendations?members=${encodeURIComponent(this.ids())}` : undefined,
-  );
+  /** Stays idle until somebody is selected. Reloads when ratings or the watchlist change. */
+  protected readonly results = httpResource<Recommendations>(() => {
+    this.library.entries();
+    return this.ids()
+      ? { url: `/api/recommendations?members=${encodeURIComponent(this.ids())}` }
+      : undefined;
+  });
 
   private readonly http = inject(HttpClient);
   protected readonly voteError = signal('');

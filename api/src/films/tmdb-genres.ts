@@ -6,5 +6,8 @@ const GENRES: Record<number, string> = {
   878: 'Science Fiction', 10770: 'TV Movie', 53: 'Thriller', 10752: 'War', 37: 'Western',
 };
 
+export const genreIds = (names: string[]): number[] =>
+  Object.entries(GENRES).flatMap(([id, name]) => (names.includes(name) ? [Number(id)] : []));
+
 export const genreNames = (ids: number[]): string[] =>
   ids.flatMap((id) => GENRES[id] ?? []);

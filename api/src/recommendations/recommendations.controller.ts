@@ -1,20 +1,16 @@
-import { BadRequestException, Controller, Get, Query } from '@nestjs/common';
-import { LibraryService } from '../library/library.service.js';
-import { recommend, type Recommendations } from './recommend.js';
+import { Controller, Get, Query } from '@nestjs/common';
+import type { Recommendations } from './recommend.js';
+import { RecommendationsService } from './recommendations.service.js';
 
 @Controller('recommendations')
 export class RecommendationsController {
-  constructor(private readonly library: LibraryService) {}
+  constructor(private readonly recommendations: RecommendationsService) {}
 
   /** GET /api/recommendations?members=id1,id2 */
   @Get()
-  get(@Query('members') members: unknown): Recommendations {
-    const library = this.library.get();
-    const ids = new Set(typeof members === 'string' ? members.split(',') : []);
-    const viewers = library.members.filter((m) => ids.has(m.id));
-    if (!viewers.length) {
-      throw new BadRequestException('Choose who is watching.');
-    }
-    return recommend(library, viewers);
+  async get(@Query('members') members: unknown): Promise<Recommendations> {
+    const ids = typeof members === 'string' ? members.split(',') : [];
+    const { suggestions, ruledOut } = await this.recommendations.forMembers(ids);
+    return { suggestions, ruledOut };
   }
 }
