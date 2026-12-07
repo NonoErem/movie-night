@@ -40,6 +40,7 @@ api/src/
     library.store.ts         Reads and writes the JSON file
   recommendations/
     recommend.ts             Scoring (pure function, no framework)
+    recommendations.service.ts  Gathers the library and new films, then scores them
     recommendations.controller.ts
   vote/
     vote.service.ts          The vote in progress, held in memory
@@ -111,14 +112,19 @@ Errors: `400` invalid input, `404` unknown member or no vote running, `409` name
 
 ## How suggestions are scored
 
-The code is in `api/src/recommendations/recommend.ts`. Only watchlist films are considered.
+The code is in `api/src/recommendations/recommend.ts`. Candidates are the watchlist, plus films no viewer has
+rated, from the library and from a catalogue. The catalogue is TMDB's popular films in genres the
+viewers rated 4 or more, or the sample films without a token. If TMDB fails, only the library is used.
 
 1. **Guess each viewer's rating.** Their own rating if they gave one. Otherwise, for each of
    the film's genres, average their ratings in that genre, then average those results.
    With nothing to go on, use 3.
 2. **Veto.** If any viewer's guess is 2 or lower, the film goes to "Not tonight".
-3. **Score** is the group average, minus the share of viewers who already rated it (0 to 1 point).
-4. **Sort** by score, then title.
+3. **Score** is the group average, plus 0.5 if on the watchlist, minus the share of viewers who
+   already rated it (0 to 1 point). Take off 1 more point, once, if any viewer averages 2 or lower
+   in one of the genres of a film they have not rated.
+4. **Sort** by score, then title. Ten are returned, with 3 places kept for films not on the
+   watchlist, so a long watchlist cannot hide new ones.
 
 ### Worked example
 
@@ -127,18 +133,17 @@ Thriller) 5. Alex rated them 4 and 1.
 
 | Watchlist film | Sam | Alex | Result |
 |---|---|---|---|
-| Amélie (Comedy, Romance) | 5 | 4 | 4.5 |
-| Spirited Away (Animation, Family, Fantasy) | 5 | 4 | 4.5 |
-| Knives Out (Comedy, Mystery, Thriller) | 5 | (4 + 1) / 2 = 2.5 | 3.8 |
+| Amélie (Comedy, Romance) | 5 | 4 | 5.0 |
+| Spirited Away (Animation, Family, Fantasy) | 5 | 4 | 5.0 |
+| Knives Out (Comedy, Mystery, Thriller) | 5 | (4 + 1) / 2 = 2.5 | 3.3 (penalty) |
 | Interstellar (Adventure, Drama, Science Fiction) | 5 | 1 | Vetoed |
 
-Genres nobody has rated (Romance, Mystery) are ignored, not counted as 3.
+Results include the watchlist bonus. Genres nobody has rated (Romance, Mystery) are ignored, not counted as 3.
 
 ### Known weaknesses
 
 - One rating is enough to form an opinion about a genre.
-- A reason names only the genre furthest from neutral. Knives Out is therefore suggested with
-  "Alex dislikes Thriller", although Alex's overall guess (2.5) is above the veto.
+- A reason names only one genre per person.
 - Actors, directors and film length are not used.
 
 ## Live voting
@@ -160,7 +165,7 @@ Cloud Run also ends long requests after its timeout, and the browser then reconn
 
 ## Common changes
 
-**Tune the scoring.** Edit `NEUTRAL`, `VETO` or `SEEN_PENALTY` at the top of `recommend.ts`,
+**Tune the scoring.** Edit `NEUTRAL`, `VETO`, `WATCHLIST_BONUS`, `DISLIKE_PENALTY`, `SEEN_PENALTY`, `MAX_SUGGESTIONS` or `NEW_PLACES` at the top of `recommend.ts`,
 then run `npm test`. Some tests expect exact scores, so update them on purpose.
 
 **Add a sample film.** Add a line to `sample-films.ts` with a new negative id.

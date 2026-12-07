@@ -1,7 +1,7 @@
 import { BadGatewayException, Injectable } from '@nestjs/common';
 import type { Film, FilmSearchResult } from './film.js';
 import { SAMPLE_FILMS } from './sample-films.js';
-import { genreNames } from './tmdb-genres.js';
+import { genreIds, genreNames } from './tmdb-genres.js';
 
 interface TmdbMovie {
   id: number;
@@ -33,10 +33,26 @@ export class FilmsService {
     return { source: 'tmdb', films: q ? await this.searchTmdb(q, token) : [] };
   }
 
-  private async searchTmdb(query: string, token: string): Promise<Film[]> {
+  /** Films to suggest from: popular ones in the given genres, or the samples without a token. */
+  async discover(genres: string[]): Promise<Film[]> {
+    const token = process.env.TMDB_READ_TOKEN;
+    if (!token) return SAMPLE_FILMS;
+
+    const url = new URL('https://api.themoviedb.org/3/discover/movie');
+    url.searchParams.set('sort_by', 'popularity.desc');
+    url.searchParams.set('vote_count.gte', '500');
+    // "|" means any of these genres.
+    if (genres.length) url.searchParams.set('with_genres', genreIds(genres).join('|'));
+    return this.fetchTmdb(url, token);
+  }
+
+  private searchTmdb(query: string, token: string): Promise<Film[]> {
     const url = new URL('https://api.themoviedb.org/3/search/movie');
     url.searchParams.set('query', query);
+    return this.fetchTmdb(url, token);
+  }
 
+  private async fetchTmdb(url: URL, token: string): Promise<Film[]> {
     const response = await fetch(url, {
       headers: { Authorization: `Bearer ${token}` },
       signal: AbortSignal.timeout(5000),

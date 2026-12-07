@@ -24,7 +24,7 @@ export class VoteController {
   }
 
   @Post()
-  start(@Body() body?: { members?: unknown }): VoteState {
+  start(@Body() body?: { members?: unknown }): Promise<VoteState> {
     return this.votes.start(body?.members);
   }
 

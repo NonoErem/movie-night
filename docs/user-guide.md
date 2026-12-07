@@ -49,18 +49,20 @@ Rate films you disliked too. That is how the app learns what to avoid.
 1. Open **Tonight**.
 2. Click everyone who is watching.
 
-You get your watchlist ranked, best first, with the reasons. Films someone would probably
-dislike are listed under **Not tonight**.
+You get up to ten films ranked, best first, with the reasons. Films on your watchlist get an
+advantage, and films in a genre someone dislikes rank lower. Films marked **New for you** are not on it: add the ones you like.
+Watchlist films someone would probably dislike are listed under **Not tonight**.
 
 Tips for better suggestions:
 
 - Each person should rate around ten films, across different genres.
-- Put several films on the watchlist. Only those are suggested.
+- Add a TMDB key (section 6). Without one, new films can only come from the 8 samples.
 
 ## 5. Vote together
 
 1. On **Tonight**, choose who is watching, then click **Start a vote** (shown when there are
-   at least two suggestions). The top five are on the ballot.
+   at least two suggestions). The top five are on the ballot, including at least
+   one new film when there is one.
 2. Each voter opens **Tonight**, chooses their name next to **I am:** and picks a film.
    You can change your pick until the last person has voted.
 3. The winner appears on every screen. A tie goes to the film suggested higher.

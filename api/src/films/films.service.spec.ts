@@ -28,6 +28,18 @@ describe('FilmsService', () => {
     });
   });
 
+  it('discovers popular films in the liked genres', async () => {
+    vi.stubEnv('TMDB_READ_TOKEN', 'test-token');
+    const fake = vi.fn().mockResolvedValue(Response.json({ results: [] }));
+    vi.stubGlobal('fetch', fake);
+
+    await service.discover(['Comedy', 'Crime']);
+
+    const url = fake.mock.calls[0][0] as URL;
+    expect(url.pathname).toBe('/3/discover/movie');
+    expect(url.searchParams.get('with_genres')).toBe('35|80');
+  });
+
   it('reports a clear error when TMDB fails', async () => {
     vi.stubEnv('TMDB_READ_TOKEN', 'test-token');
     vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new Error('offline')));

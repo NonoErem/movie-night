@@ -66,8 +66,6 @@ describe('Vote API (e2e)', () => {
     expect((await http().get('/api/vote').expect(200)).body).toEqual({ vote: null });
     await http().post('/api/vote').expect(400);
     await http().post('/api/vote').send({ members: ['nobody'] }).expect(400);
-    // Nothing is on the watchlist yet.
-    await http().post('/api/vote').send({ members: [sam] }).expect(400);
     await http().put(`/api/vote/choices/${sam}`).send({ filmId: -1 }).expect(404);
   });
 

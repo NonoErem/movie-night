@@ -24,7 +24,7 @@ describe('recommend', () => {
       [sam, alex],
     );
     expect(titles(result.suggestions)).toEqual(['New comedy', 'Documentary']);
-    expect(result.suggestions[0].score).toBe(4.5);
+    expect(result.suggestions[0].score).toBe(5);
     expect(result.suggestions[0].reasons).toContain('Alex likes Comedy (4★ on average)');
   });
 
@@ -48,7 +48,51 @@ describe('recommend', () => {
 
   it('says when there is not enough to go on', () => {
     const [suggestion] = recommend(library(entry('Mystery', ['Mystery'])), [sam]).suggestions;
-    expect(suggestion.score).toBe(3);
+    expect(suggestion.score).toBe(3.5);
     expect(suggestion.reasons).toContain('Not enough ratings yet to judge for Sam');
+  });
+});
+
+describe('recommend beyond the watchlist', () => {
+  const film = (id: number, title: string, genres: string[] = []) => ({ id, title, year: 2000, overview: '', genres });
+
+  it('suggests other films, favouring the watchlist', () => {
+    const result = recommend(library(entry('Wanted', [])), [sam], [film(900, 'Another')]);
+    expect(titles(result.suggestions)).toEqual(['Wanted', 'Another']);
+    expect(result.suggestions.map((s) => s.onWatchlist)).toEqual([true, false]);
+  });
+
+  it('lets a much better liked film beat the watchlist', () => {
+    const loved = entry('Old comedy', ['Comedy'], { s: 5 }, false);
+    const result = recommend(library(loved, entry('Wanted', [])), [sam], [film(901, 'New comedy', ['Comedy'])]);
+    expect(titles(result.suggestions)).toEqual(['New comedy', 'Wanted']);
+  });
+
+  it('keeps places for new films when the watchlist is long', () => {
+    const watchlist = Array.from({ length: 12 }, (_, i) => entry(`W${i}`, []));
+    const catalogue = [1, 2, 3, 4].map((i) => film(910 + i, `N${i}`));
+    const { suggestions } = recommend(library(...watchlist), [sam], catalogue);
+    expect(suggestions).toHaveLength(10);
+    expect(suggestions.filter((s) => !s.onWatchlist)).toHaveLength(3);
+  });
+
+  it('does not offer a seen film that is not on the watchlist, or list new films as ruled out', () => {
+    const hated = entry('Old horror', ['Horror'], { s: 1 }, false);
+    const result = recommend(library(hated), [sam], [film(920, 'New horror', ['Horror'])]);
+    expect(result).toEqual({ suggestions: [], ruledOut: [] });
+  });
+});
+
+describe('recommend with a disliked genre', () => {
+  it('keeps the film but takes a point off and says why', () => {
+    const lib = library(
+      entry('Old comedy', ['Comedy'], { s: 5 }, false),
+      entry('Old thriller', ['Thriller'], { s: 2 }, false),
+      entry('Mixed', ['Comedy', 'Thriller']),
+    );
+    const [mixed] = recommend(lib, [sam]).suggestions;
+    // (5 + 2) / 2, plus 0.5 for the watchlist, minus 1.
+    expect(mixed.score).toBe(3);
+    expect(mixed.reasons).toContain('Sam dislikes Thriller (2★ on average)');
   });
 });

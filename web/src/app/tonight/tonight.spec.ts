@@ -17,6 +17,7 @@ describe('Tonight: starting a vote', () => {
     film: { id, title, year: 2000, overview: '', genres: [] },
     score: 3,
     reasons: [],
+    onWatchlist: true,
   });
 
   beforeEach(() => {
