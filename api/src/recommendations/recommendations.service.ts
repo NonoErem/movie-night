@@ -1,4 +1,5 @@
 import { BadRequestException, Injectable } from '@nestjs/common';
+import { EmbeddingsService } from '../embeddings/embeddings.service.js';
 import { FilmsService } from '../films/films.service.js';
 import type { Library, Member } from '../library/library.js';
 import { LibraryService } from '../library/library.service.js';
@@ -15,9 +16,11 @@ export class RecommendationsService {
   constructor(
     private readonly library: LibraryService,
     private readonly films: FilmsService,
+    private readonly embeddings: EmbeddingsService,
   ) {}
 
-  async forMembers(memberIds: unknown): Promise<Recommendations & { viewers: Member[] }> {
+  /** `method` set to "genres" leaves Gemini out, to compare the two. */
+  async forMembers(memberIds: unknown, method?: string): Promise<Recommendations & { viewers: Member[] }> {
     const library = this.library.get();
     const viewers = Array.isArray(memberIds)
       ? library.members.filter((m) => memberIds.includes(m.id))
@@ -27,6 +30,9 @@ export class RecommendationsService {
     }
     // If the film database is down, the watchlist still works.
     const catalogue = await this.films.discover(likedGenres(library, viewers)).catch(() => []);
-    return { viewers, ...recommend(library, viewers, catalogue) };
+    const films = [...library.entries.map((e) => e.film), ...catalogue];
+    const unique = [...new Map(films.map((film) => [film.id, film])).values()];
+    const vectors = method === 'genres' ? undefined : await this.embeddings.vectors(unique);
+    return { viewers, ...recommend(library, viewers, catalogue, vectors) };
   }
 }

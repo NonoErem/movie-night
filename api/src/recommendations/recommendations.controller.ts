@@ -6,11 +6,14 @@ import { RecommendationsService } from './recommendations.service.js';
 export class RecommendationsController {
   constructor(private readonly recommendations: RecommendationsService) {}
 
-  /** GET /api/recommendations?members=id1,id2 */
+  /** GET /api/recommendations?members=id1,id2 (add &method=genres to leave Gemini out) */
   @Get()
-  async get(@Query('members') members: unknown): Promise<Recommendations> {
+  async get(
+    @Query('members') members: unknown,
+    @Query('method') method?: string,
+  ): Promise<Recommendations> {
     const ids = typeof members === 'string' ? members.split(',') : [];
-    const { suggestions, ruledOut } = await this.recommendations.forMembers(ids);
+    const { suggestions, ruledOut } = await this.recommendations.forMembers(ids, method);
     return { suggestions, ruledOut };
   }
 }

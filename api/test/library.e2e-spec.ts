@@ -17,6 +17,7 @@ describe('Library API (e2e)', () => {
 
   beforeAll(async () => {
     process.env.LIBRARY_FILE = join(folder, 'library.json');
+    delete process.env.GOOGLE_CLOUD_PROJECT;
     const moduleRef = await Test.createTestingModule({ imports: [AppModule] }).compile();
     app = moduleRef.createNestApplication();
     app.setGlobalPrefix('api');

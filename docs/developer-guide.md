@@ -9,6 +9,7 @@ flowchart LR
   B[Angular app<br/>localhost:4200] -->|/api, via dev proxy| A[NestJS API<br/>localhost:3000]
   A --> F[(data/library.json)]
   A -->|only if a token is set| T[TMDB]
+  A -->|only if a project is set| G[Gemini on Google Cloud]
 ```
 
 | Part | Technology | Role |
@@ -38,6 +39,8 @@ api/src/
     library.controller.ts    Members, watchlist and ratings routes
     library.service.ts       Validation and rules
     library.store.ts         Reads and writes the JSON file
+  embeddings/
+    embeddings.service.ts    Gets film vectors from Gemini and caches them
   recommendations/
     recommend.ts             Scoring (pure function, no framework)
     recommendations.service.ts  Gathers the library and new films, then scores them
@@ -101,7 +104,7 @@ Returning the whole library keeps the code simple. It would be wasteful with tho
 | `POST /api/library/members` | `{ name }` | Library |
 | `PUT /api/library/films/:filmId/watchlist` | `{ film, onWatchlist }` | Library |
 | `PUT /api/library/films/:filmId/ratings/:memberId` | `{ film, stars }`, `null` removes | Library |
-| `GET /api/recommendations` | `?members=id1,id2` | `{ suggestions, ruledOut }` |
+| `GET /api/recommendations` | `?members=id1,id2`, optional `&method=genres` | `{ suggestions, ruledOut }` |
 | `GET /api/vote` | | `{ vote }`, `null` if none |
 | `GET /api/vote/events` | | Stream of `{ vote }` |
 | `POST /api/vote` | `{ members: [id] }` | `{ vote }`, replaces any running vote |
@@ -116,8 +119,11 @@ The code is in `api/src/recommendations/recommend.ts`. Candidates are the watchl
 rated, from the library and from a catalogue. The catalogue is TMDB's popular films in genres the
 viewers rated 4 or more, or the sample films without a token. If TMDB fails, only the library is used.
 
-1. **Guess each viewer's rating.** Their own rating if they gave one. Otherwise, for each of
-   the film's genres, average their ratings in that genre, then average those results.
+1. **Guess each viewer's rating.** Their own rating if they gave one. Otherwise average two opinions,
+   or use the one that exists:
+   - **Genres:** for each of the film's genres, average their ratings in that genre, then average those results.
+   - **Story** (only with Gemini): see below.
+
    With nothing to go on, use 3.
 2. **Veto.** If any viewer's guess is 2 or lower, the film goes to "Not tonight".
 3. **Score** is the group average, plus 0.5 if on the watchlist, minus the share of viewers who
@@ -126,7 +132,25 @@ viewers rated 4 or more, or the sample films without a token. If TMDB fails, onl
 4. **Sort** by score, then title. Ten are returned, with 3 places kept for films not on the
    watchlist, so a long watchlist cannot hide new ones.
 
+### Comparing stories with Gemini
+
+An **embedding** is a list of numbers describing a text. Films with similar stories get similar lists.
+
+1. `EmbeddingsService` sends each film's title, year, genres and summary to `gemini-embedding-001`
+   and saves the answer in `data/embeddings.json`, so a film is only paid for once.
+2. `recommend.ts` measures how alike two films are (cosine similarity).
+3. For a viewer with at least 3 rated films, it takes the 3 closest to the candidate and averages
+   their ratings, giving much more weight to the closest.
+
+The genre penalty still applies. The veto applies to the combined guess, so a story close to films
+someone loved can rescue a film from a disliked genre. If Google fails, genres are used alone and the
+API logs a warning.
+
+To compare, call the recommendations route with and without `&method=genres`.
+
 ### Worked example
+
+This example uses genres only.
 
 Sam rated Paddington 2 (Animation, Comedy, Family) 5 and Inception (Action, Science Fiction,
 Thriller) 5. Alex rated them 4 and 1.
@@ -164,6 +188,9 @@ On Cloud Run, either limit the service to one instance or move the vote to Fires
 Cloud Run also ends long requests after its timeout, and the browser then reconnects.
 
 ## Common changes
+
+**Tune the story comparison.** Edit `MIN_RATED`, `NEIGHBOURS` or `SHARPNESS`. They are first guesses,
+not measured values.
 
 **Tune the scoring.** Edit `NEUTRAL`, `VETO`, `WATCHLIST_BONUS`, `DISLIKE_PENALTY`, `SEEN_PENALTY`, `MAX_SUGGESTIONS` or `NEW_PLACES` at the top of `recommend.ts`,
 then run `npm test`. Some tests expect exact scores, so update them on purpose.
@@ -218,7 +245,7 @@ npm run build
 ```
 
 End-to-end tests use a temporary data file, so they leave your own data alone.
-The TMDB code is tested against a fake response, not the real service.
+The TMDB and Gemini code is tested against fakes, not the real services.
 
 ### Tester subagent
 
@@ -231,7 +258,8 @@ limits, so review what it changed.
 
 - API imports end in `.js` (for example `'./film.js'`) although the files are `.ts`.
   ES modules require it.
-- Settings: `PORT` (default 3000), `TMDB_READ_TOKEN`, `LIBRARY_FILE` (default `data/library.json`).
+- Settings: `PORT` (default 3000), `TMDB_READ_TOKEN`, `GOOGLE_CLOUD_PROJECT`, `LIBRARY_FILE` (default `data/library.json`),
+  `EMBEDDINGS_FILE` (default `data/embeddings.json`).
   `.env` is read from the folder the API is started in.
 - If you change `PORT`, change `web/proxy.conf.json` too.
 

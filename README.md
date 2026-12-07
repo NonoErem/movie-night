@@ -29,7 +29,7 @@ Then open http://localhost:4200.
 2. [x] Ratings and a shared watchlist (stored locally for now)
 3. [x] Pick who is watching and get suggestions
 4. [x] Live voting
-5. [ ] Better suggestions with Gemini embeddings
+5. [x] Better suggestions with Gemini embeddings
 6. [ ] Sign-in and Firestore (Firebase Auth), then deploy (Firebase Hosting, Cloud Run)
 
 This product uses the TMDB API but is not endorsed or certified by TMDB.

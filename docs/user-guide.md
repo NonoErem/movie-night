@@ -57,6 +57,7 @@ Tips for better suggestions:
 
 - Each person should rate around ten films, across different genres.
 - Add a TMDB key (section 6). Without one, new films can only come from the 8 samples.
+- Turn on Gemini (section 7) so films are compared by story as well as genre.
 
 ## 5. Vote together
 
@@ -96,6 +97,30 @@ Without a key, the app only knows 8 sample films.
 
 Keep the token private. Git already ignores `.env`.
 
+## 7. Better suggestions with Gemini (optional)
+
+Gemini compares what films are about, so two thrillers are no longer treated as the same thing.
+It needs a Google Cloud project with billing set up, and each person needs at least 3 ratings.
+
+1. [Enable the Vertex AI API](https://console.cloud.google.com/apis/library/aiplatform.googleapis.com)
+   for your project (Google may show it as "Agent Platform API").
+2. Install the [Google Cloud CLI](https://cloud.google.com/sdk/docs/install), open a new terminal and sign in:
+
+```powershell
+gcloud auth application-default login
+```
+
+```powershell
+gcloud auth application-default set-quota-project YOUR_PROJECT_ID
+```
+
+3. In `api/.env`, set `GOOGLE_CLOUD_PROJECT=` to your project ID.
+4. Restart the API.
+
+When it works, reasons include "Closest film Sam rated: ...". Each film is sent to Google once.
+Only its title, year, genres and summary are sent, never names or ratings. Google charges a small
+amount for this, so keep a budget alert.
+
 ## Your data
 
 Everything is saved in `api/data/library.json` on this computer.
@@ -114,5 +139,6 @@ There is no sign-in, so anyone using the app can rate as anyone. Do not put it o
 | `Cannot read properties of null (reading 'edgesOut')` | Run `npx -y npm@11 install` instead of `npm install`. |
 | "The film database is not responding" | Check your internet connection and the TMDB token. |
 | Port 3000 or 4200 already in use | Stop the other program, or the earlier copy of the app. |
+| No "Closest film" reasons | Rate at least 3 films each, then look in terminal 1 for a line starting "Gemini is not available". |
 | Only sample films appear | Check that the file is `api/.env`, then restart the API. |
 | A search with an empty box shows nothing | Normal with real data. Type a title. |
