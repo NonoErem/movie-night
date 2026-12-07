@@ -41,6 +41,9 @@ api/src/
   recommendations/
     recommend.ts             Scoring (pure function, no framework)
     recommendations.controller.ts
+  vote/
+    vote.service.ts          The vote in progress, held in memory
+    vote.controller.ts       Vote routes and the live event stream
 api/test/                    End-to-end tests
 
 web/src/app/
@@ -51,7 +54,7 @@ web/src/app/
     library.service.ts       Shared state and API calls
     film-card.*              A film with its watchlist button and stars
     our-films.ts             "Our films" page
-  tonight/                   "Tonight" page
+  tonight/                   "Tonight" page and the live vote panel
 ```
 
 A **controller** receives a web request, a **service** holds the logic, and a **module** connects them.
@@ -98,8 +101,13 @@ Returning the whole library keeps the code simple. It would be wasteful with tho
 | `PUT /api/library/films/:filmId/watchlist` | `{ film, onWatchlist }` | Library |
 | `PUT /api/library/films/:filmId/ratings/:memberId` | `{ film, stars }`, `null` removes | Library |
 | `GET /api/recommendations` | `?members=id1,id2` | `{ suggestions, ruledOut }` |
+| `GET /api/vote` | | `{ vote }`, `null` if none |
+| `GET /api/vote/events` | | Stream of `{ vote }` |
+| `POST /api/vote` | `{ members: [id] }` | `{ vote }`, replaces any running vote |
+| `PUT /api/vote/choices/:memberId` | `{ filmId }` | `{ vote }` |
+| `DELETE /api/vote` | | `{ vote: null }` |
 
-Errors: `400` invalid input, `404` unknown member, `409` name taken, `502` TMDB unavailable.
+Errors: `400` invalid input, `404` unknown member or no vote running, `409` name taken or vote already over, `502` TMDB unavailable.
 
 ## How suggestions are scored
 
@@ -132,6 +140,23 @@ Genres nobody has rated (Romance, Mystery) are ignored, not counted as 3.
 - A reason names only the genre furthest from neutral. Knives Out is therefore suggested with
   "Alex dislikes Thriller", although Alex's overall guess (2.5) is above the veto.
 - Actors, directors and film length are not used.
+
+## Live voting
+
+It uses **server-sent events**: each open Tonight page keeps one request to
+`/api/vote/events`, and the API pushes the new state down it after every change.
+Votes are sent as ordinary requests. This is simpler than WebSockets, since only the
+server needs to push.
+
+`VoteService` keeps the state in an RxJS `BehaviorSubject`, so a new listener gets the
+current vote at once.
+
+The API also sends a `ping` event every 5 seconds. A page that hears nothing for 12 seconds
+reconnects, because the development proxy keeps the stream open even when the API has stopped.
+
+Limits: choices are visible in the data to everyone, and the state lives in one process.
+On Cloud Run, either limit the service to one instance or move the vote to Firestore.
+Cloud Run also ends long requests after its timeout, and the browser then reconnects.
 
 ## Common changes
 
@@ -189,6 +214,13 @@ npm run build
 
 End-to-end tests use a temporary data file, so they leave your own data alone.
 The TMDB code is tested against a fake response, not the real service.
+
+### Tester subagent
+
+`.claude/agents/tester.md` defines a Claude Code subagent that runs these checks, writes
+missing tests and reports bugs. Open Claude Code in the project folder and ask:
+"Use the tester subagent to check my changes". Its rules are instructions, not enforced
+limits, so review what it changed.
 
 ## Things that may surprise you
 

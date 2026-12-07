@@ -57,6 +57,13 @@ describe('Library API (e2e)', () => {
     await http().get('/api/recommendations').expect(400);
   });
 
+  it('runs a vote from start to winner', async () => {
+    await http().post('/api/vote').send({ members: [memberId] }).expect(201);
+    const res = await http().put(`/api/vote/choices/${memberId}`).send({ filmId: -1 }).expect(200);
+    expect(res.body.vote.winner.title).toBe('Spirited Away');
+    expect((await http().delete('/api/vote').expect(200)).body).toEqual({ vote: null });
+  });
+
   it('rejects bad input', async () => {
     await http().put(`/api/library/films/-1/ratings/${memberId}`).send({ film, stars: 9 }).expect(400);
     await http().put('/api/library/films/-1/ratings/nobody').send({ film, stars: 3 }).expect(404);

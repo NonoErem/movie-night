@@ -1,0 +1,34 @@
+@if (vote(); as vote) {
+  <section aria-live="polite">
+    @if (vote.winner) {
+      <h2>Tonight: {{ vote.winner.title }}</h2>
+    } @else {
+      <h2>Vote in progress</h2>
+      <p>Waiting for {{ waitingFor().join(', ') }}</p>
+
+      @if (me(); as me) {
+        <p>{{ me.name }}, pick one:</p>
+        <div class="choices">
+          @for (film of vote.films; track film.id) {
+            <button
+              type="button"
+              [attr.aria-pressed]="vote.choices[me.id] === film.id"
+              (click)="choose(film.id)"
+            >
+              {{ film.title }}
+            </button>
+          }
+        </div>
+      } @else {
+        <p>To vote, choose your name next to "I am".</p>
+      }
+    }
+
+    @if (error()) {
+      <p role="alert">{{ error() }}</p>
+    }
+    <button type="button" class="end" (click)="end()">
+      {{ vote.winner ? 'Close' : 'Cancel vote' }}
+    </button>
+  </section>
+}

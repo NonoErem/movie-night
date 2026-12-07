@@ -28,7 +28,7 @@ Then open http://localhost:4200.
 1. [x] Film search
 2. [x] Ratings and a shared watchlist (stored locally for now)
 3. [x] Pick who is watching and get suggestions
-4. [ ] Live voting
+4. [x] Live voting
 5. [ ] Better suggestions with Gemini embeddings
 6. [ ] Sign-in and Firestore (Firebase Auth), then deploy (Firebase Hosting, Cloud Run)
 
