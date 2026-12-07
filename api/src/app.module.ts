@@ -1,4 +1,5 @@
 import { Module } from '@nestjs/common';
+import { EmbeddingsService } from './embeddings/embeddings.service.js';
 import { FilmsController } from './films/films.controller.js';
 import { FilmsService } from './films/films.service.js';
 import { LibraryController } from './library/library.controller.js';
@@ -11,6 +12,6 @@ import { VoteService } from './vote/vote.service.js';
 
 @Module({
   controllers: [FilmsController, LibraryController, RecommendationsController, VoteController],
-  providers: [FilmsService, LibraryService, LibraryStore, RecommendationsService, VoteService],
+  providers: [EmbeddingsService, FilmsService, LibraryService, LibraryStore, RecommendationsService, VoteService],
 })
 export class AppModule {}

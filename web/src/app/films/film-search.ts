@@ -1,5 +1,5 @@
-import { httpResource } from '@angular/common/http';
-import { Component, signal } from '@angular/core';
+import { HttpErrorResponse, httpResource } from '@angular/common/http';
+import { Component, computed, signal } from '@angular/core';
 import { FilmCard } from '../library/film-card';
 import { FilmSearchResult } from './film';
 
@@ -17,8 +17,18 @@ export class FilmSearch {
     () => `/api/films?q=${encodeURIComponent(this.query())}`,
   );
 
+  /** The API answers 502 when it is running but the film database is not. */
+  protected readonly errorMessage = computed(() =>
+    (this.results.error() as HttpErrorResponse | undefined)?.status === 502
+      ? 'The film database is not responding. Click Search to try again.'
+      : 'Search failed. Check that the API is running.',
+  );
+
   protected search(event: Event, value: string): void {
     event.preventDefault();
-    this.query.set(value.trim());
+    const query = value.trim();
+    // Searching the same words again retries, for example after an error.
+    if (query === this.query()) this.results.reload();
+    else this.query.set(query);
   }
 }

@@ -62,6 +62,11 @@ describe('recommend beyond the watchlist', () => {
     expect(result.suggestions.map((s) => s.onWatchlist)).toEqual([true, false]);
   });
 
+  it('does not offer a second copy of a film already in the library', () => {
+    const result = recommend(library(entry('Wanted', [])), [sam], [film(902, 'wanted')]);
+    expect(titles(result.suggestions)).toEqual(['Wanted']);
+  });
+
   it('lets a much better liked film beat the watchlist', () => {
     const loved = entry('Old comedy', ['Comedy'], { s: 5 }, false);
     const result = recommend(library(loved, entry('Wanted', [])), [sam], [film(901, 'New comedy', ['Comedy'])]);
@@ -94,5 +99,37 @@ describe('recommend with a disliked genre', () => {
     // (5 + 2) / 2, plus 0.5 for the watchlist, minus 1.
     expect(mixed.score).toBe(3);
     expect(mixed.reasons).toContain('Sam dislikes Thriller (2★ on average)');
+  });
+});
+
+describe('recommend with Gemini vectors', () => {
+  const heist = entry('Heist', ['Thriller'], { s: 5 }, false);
+  const puzzle = entry('Puzzle', ['Thriller'], { s: 5 }, false);
+  const slasher = entry('Slasher', ['Thriller'], { s: 1 }, false);
+  const clever = entry('Clever', ['Thriller']);
+  const gory = entry('Gory', ['Thriller']);
+  const lib = library(heist, puzzle, slasher, clever, gory);
+  // Two kinds of story, pointing in different directions.
+  const vectors = new Map([
+    [heist.film.id, [1, 0]],
+    [puzzle.film.id, [1, 0.1]],
+    [clever.film.id, [1, 0.05]],
+    [slasher.film.id, [0, 1]],
+    [gory.film.id, [0.05, 1]],
+  ]);
+
+  it('tells apart two films of the same genre', () => {
+    const plain = recommend(lib, [sam]).suggestions;
+    expect(plain[0].score).toBe(plain[1].score);
+
+    const { suggestions } = recommend(lib, [sam], [], vectors);
+    expect(titles(suggestions)).toEqual(['Clever', 'Gory']);
+    expect(suggestions[0].score).toBeGreaterThan(suggestions[1].score);
+    expect(suggestions[0].reasons.join()).toMatch(/Closest film Sam rated: (Heist|Puzzle) \(5★\)/);
+  });
+
+  it('waits for three ratings before using them', () => {
+    const few = library(heist, puzzle, clever);
+    expect(recommend(few, [sam], [], vectors)).toEqual(recommend(few, [sam]));
   });
 });

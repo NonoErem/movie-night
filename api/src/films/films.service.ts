@@ -15,6 +15,22 @@ interface TmdbMovie {
 const normalize = (text: string) =>
   text.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase();
 
+const ATTEMPTS = 5;
+const RETRY_MS = 300;
+
+/** Connections to TMDB are sometimes dropped at once, so try again before giving up. */
+async function fetchRetrying(url: URL, token: string): Promise<Response | null> {
+  for (let attempt = 1; attempt <= ATTEMPTS; attempt++) {
+    const response = await fetch(url, {
+      headers: { Authorization: `Bearer ${token}` },
+      signal: AbortSignal.timeout(5000),
+    }).catch(() => null);
+    if (response) return response;
+    if (attempt < ATTEMPTS) await new Promise((done) => setTimeout(done, RETRY_MS * attempt));
+  }
+  return null;
+}
+
 @Injectable()
 export class FilmsService {
   async search(query: string): Promise<FilmSearchResult> {
@@ -53,10 +69,7 @@ export class FilmsService {
   }
 
   private async fetchTmdb(url: URL, token: string): Promise<Film[]> {
-    const response = await fetch(url, {
-      headers: { Authorization: `Bearer ${token}` },
-      signal: AbortSignal.timeout(5000),
-    }).catch(() => null);
+    const response = await fetchRetrying(url, token);
 
     if (!response?.ok) {
       throw new BadGatewayException('The film database is not responding.');

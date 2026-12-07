@@ -40,6 +40,17 @@ describe('FilmsService', () => {
     expect(url.searchParams.get('with_genres')).toBe('35|80');
   });
 
+  it('tries again when the connection is dropped', async () => {
+    vi.stubEnv('TMDB_READ_TOKEN', 'test-token');
+    const fake = vi.fn()
+      .mockRejectedValueOnce(new Error('ECONNRESET'))
+      .mockResolvedValue(Response.json({ results: [] }));
+    vi.stubGlobal('fetch', fake);
+
+    expect(await service.search('heat')).toEqual({ source: 'tmdb', films: [] });
+    expect(fake).toHaveBeenCalledTimes(2);
+  });
+
   it('reports a clear error when TMDB fails', async () => {
     vi.stubEnv('TMDB_READ_TOKEN', 'test-token');
     vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new Error('offline')));

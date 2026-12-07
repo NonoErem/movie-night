@@ -7,7 +7,7 @@
   </form>
 
   @if (results.error()) {
-    <p role="alert">Search failed. Check that the API is running.</p>
+    <p role="alert">{{ errorMessage() }}</p>
   } @else if (results.isLoading()) {
     <p>Searching…</p>
   } @else if (results.hasValue()) {
