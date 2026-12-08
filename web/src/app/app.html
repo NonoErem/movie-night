@@ -1,32 +1,84 @@
 <main>
   <h1>Movie Night</h1>
 
-  <nav>
-    <a routerLink="/" routerLinkActive="active" [routerLinkActiveOptions]="{ exact: true }">Search</a>
-    <a routerLink="/our-films" routerLinkActive="active">Our films</a>
-    <a routerLink="/tonight" routerLinkActive="active">Tonight</a>
-  </nav>
+  @if (ready() && library.me() === null) {
+    <h2>Choose your name</h2>
+    <p class="muted">It will be yours: only you can rate and vote with it.</p>
 
-  <div class="members">
-    <span>I am:</span>
-    @for (member of library.members(); track member.id) {
-      <button
-        type="button"
-        [attr.aria-pressed]="member.id === library.currentMember()?.id"
-        (click)="library.selectMember(member.id)"
-      >
-        {{ member.name }}
-      </button>
+    @if (library.unclaimed().length) {
+      <p>Already in the family?</p>
+      <div class="members">
+        @for (member of library.unclaimed(); track member.id) {
+          <button type="button" (click)="library.claim({ memberId: member.id })">I am {{ member.name }}</button>
+        }
+      </div>
+      <p>Otherwise, pick a new name.</p>
     }
-    <form (submit)="add($event, name)">
-      <input #name maxlength="30" aria-label="New family member" placeholder="Add a name" />
-      <button type="submit">Add</button>
+    <form (submit)="claimNew($event, username.value)">
+      <input #username maxlength="30" aria-label="Your name" placeholder="Your name" />
+      <button type="submit" class="primary">Continue</button>
     </form>
-  </div>
 
-  @if (library.error()) {
-    <p role="alert">{{ library.error() }}</p>
+    @if (library.error()) {
+      <p role="alert">{{ library.error() }}</p>
+    }
+    <footer>
+      Signed in as {{ auth.email() }}
+      <button type="button" (click)="auth.signOut()">Sign out</button>
+    </footer>
+  } @else if (ready()) {
+    <nav>
+      <a routerLink="/" routerLinkActive="active" [routerLinkActiveOptions]="{ exact: true }">Search</a>
+      <a routerLink="/our-films" routerLinkActive="active">Our films</a>
+      <a routerLink="/tonight" routerLinkActive="active">Tonight</a>
+    </nav>
+
+    @if (auth.state() === 'off') {
+      <div class="members">
+        <span>I am:</span>
+        @for (member of library.members(); track member.id) {
+          <button
+            type="button"
+            [attr.aria-pressed]="member.id === library.currentMember()?.id"
+            (click)="library.selectMember(member.id)"
+          >
+            {{ member.name }}
+          </button>
+        }
+        <details class="add" [open]="!library.members().length">
+          <summary aria-label="Add a family member">+</summary>
+          <form (submit)="add($event, name)">
+            <input #name maxlength="30" aria-label="New family member" placeholder="Add a name" />
+            <button type="submit">Add</button>
+          </form>
+        </details>
+      </div>
+    } @else if (library.currentMember(); as member) {
+      <p class="muted">Hello, {{ member.name }}</p>
+    }
+
+    @if (library.error()) {
+      <p role="alert">{{ library.error() }}</p>
+    }
+
+    <router-outlet />
+
+    @if (auth.state() === 'signed-in') {
+      <footer>
+        Signed in as {{ auth.email() }}
+        <button type="button" (click)="auth.signOut()">Sign out</button>
+      </footer>
+    }
+  } @else if (auth.state() === 'signed-out') {
+    <div class="welcome">
+      <p>This app is private. Sign in to continue.</p>
+      <button type="button" class="primary" (click)="auth.signIn()">Sign in with Google</button>
+    </div>
+  } @else if (!auth.error()) {
+    <p>Loading…</p>
   }
 
-  <router-outlet />
+  @if (auth.error()) {
+    <p role="alert">{{ auth.error() }}</p>
+  }
 </main>

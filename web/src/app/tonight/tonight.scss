@@ -1,5 +1,9 @@
 .viewers { display: flex; flex-wrap: wrap; gap: 0.5rem; }
-h3 { font-size: 1.05rem; margin: 0.75rem 0 0.25rem; }
-ul { color: #555; padding-left: 1.2rem; }
-ol > li { margin-bottom: 1rem; }
-.new { font-size: 0.8rem; color: #b7791f; text-transform: uppercase; }
+.status { margin-top: 1rem; }
+.vote { width: 100%; margin-top: 1rem; }
+ol { list-style: none; padding: 0; display: grid; gap: 0.75rem; }
+.label { color: var(--accent); font-weight: 600; margin-bottom: 0.4rem; }
+.new { color: var(--accent); font-size: 0.85rem; }
+summary { cursor: pointer; color: var(--muted); font-size: 0.85rem; }
+ul { color: var(--muted); padding-left: 1.1rem; margin: 0.35rem 0 0; font-size: 0.85rem; }
+h3 { font-size: 1.05rem; margin-top: 1rem; }

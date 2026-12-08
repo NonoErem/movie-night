@@ -17,6 +17,10 @@ export interface LibraryEntry {
 export interface Library {
   members: Member[];
   entries: LibraryEntry[];
+  /** Sent when sign-in is on: this account's member, or null until a name is chosen. */
+  me?: string | null;
+  /** Members who belong to an account. */
+  claimed?: string[];
 }
 
 const MEMBER_KEY = 'movie-night.member';
@@ -29,7 +33,17 @@ export class LibraryService {
 
   readonly members = computed(() => this.library().members);
   readonly entries = computed(() => this.library().entries);
-  readonly currentMember = computed(() => this.members().find((m) => m.id === this.selectedId()));
+  /** Undefined without sign-in, null when this account still needs a name. */
+  readonly me = computed(() => this.library().me);
+  readonly unclaimed = computed(() =>
+    this.members().filter((m) => !this.library().claimed?.includes(m.id)),
+  );
+  /** With sign-in, the account decides. Without it, whoever was picked on this device. */
+  readonly currentMember = computed(() => {
+    const me = this.me();
+    const id = me === undefined ? this.selectedId() : me;
+    return this.members().find((m) => m.id === id);
+  });
   readonly error = signal('');
 
   load(): void {
@@ -46,6 +60,11 @@ export class LibraryService {
       const added = library.members.find((m) => m.name.toLowerCase() === name.trim().toLowerCase());
       if (added) this.selectMember(added.id);
     });
+  }
+
+  /** Takes a name for this account: an existing one by id, or a new one. */
+  claim(choice: { memberId: string } | { name: string }): void {
+    this.apply(this.http.post<Library>('/api/library/me', choice));
   }
 
   entry(filmId: number): LibraryEntry | undefined {

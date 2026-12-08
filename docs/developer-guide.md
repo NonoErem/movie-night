@@ -7,7 +7,7 @@ How Movie Night is built, and how to change it. To simply use it, see the [user 
 ```mermaid
 flowchart LR
   B[Angular app<br/>localhost:4200] -->|/api, via dev proxy| A[NestJS API<br/>localhost:3000]
-  A --> F[(data/library.json)]
+  A --> F[(data/library.json<br/>or Firestore)]
   A -->|only if a token is set| T[TMDB]
   A -->|only if a project is set| G[Gemini on Google Cloud]
 ```
@@ -27,7 +27,16 @@ uses relative URLs and the API needs no CORS setup.
 ```text
 api/src/
   main.ts                    Loads .env, adds the /api prefix, starts the server
+  serve-web.ts               Serves the website from the API, when online
   app.module.ts              Registers controllers and providers
+  auth/
+    sign-in.settings.ts      Reads the sign-in settings
+    auth.guard.ts            Checks every request; @Public() opts a route out
+    token-verifier.ts        Asks firebase-admin whether a token is genuine
+    config.controller.ts     GET /api/config
+    access.service.ts        Who may use the app, and joining
+    access.store.ts          Saves who joined, in a file or Firestore
+    join.controller.ts       POST /api/join
   films/
     film.ts                  Film type
     films.controller.ts      GET /api/films
@@ -38,9 +47,15 @@ api/src/
     library.ts               Member, LibraryEntry, Library types
     library.controller.ts    Members, watchlist and ratings routes
     library.service.ts       Validation and rules
-    library.store.ts         Reads and writes the JSON file
+    library.store.ts         What a store must do
+    file-library.store.ts    Keeps the library in a JSON file
+    firestore-library.store.ts  Keeps it in Firestore
+  storage/                   Chooses file or Firestore
+  migrate.ts                 Copies local data to Firestore
+  posters.ts                 Adds posters to films saved without one
   embeddings/
-    embeddings.service.ts    Gets film vectors from Gemini and caches them
+    embeddings.service.ts    Gets film vectors from Gemini
+    vector.store.ts          Saves them, in a file or Firestore
   recommendations/
     recommend.ts             Scoring (pure function, no framework)
     recommendations.service.ts  Gathers the library and new films, then scores them
@@ -53,7 +68,8 @@ api/test/                    End-to-end tests
 web/src/app/
   app.ts, app.html           Header, navigation, member picker
   app.routes.ts              The three pages
-  films/                     Search page and Film type
+  auth/                      Sign-in, the token interceptor and the event stream that carries it
+  films/                     Search page, Film type and the poster component
   library/
     library.service.ts       Shared state and API calls
     film-card.*              A film with its watchlist button and stars
@@ -70,7 +86,7 @@ Rating a film:
 1. `FilmCard.rate()` calls `LibraryService.rate()` in the web app.
 2. It sends `PUT /api/library/films/:filmId/ratings/:memberId`.
 3. `LibraryController` passes it to the API's `LibraryService`, which validates it.
-4. `LibraryStore` saves the file.
+4. `LibraryStore` saves it.
 5. The API returns the **whole library**. The web app replaces its `library` signal,
    and every screen using it updates.
 
@@ -91,14 +107,23 @@ Returning the whole library keeps the code simple. It would be wasteful with tho
 }
 ```
 
+- In Firestore, this whole object is the document `family/library`, and each film vector is a document in `embeddings/`.
+  One document holds 1 MB, roughly a thousand films; beyond that, give each entry its own document.
+- Changes go through `LibraryStore.update()`, a transaction in Firestore, so two people rating at once
+  do not overwrite each other. Its callback may run more than once.
+- The browser never reads Firestore itself, so production-mode security rules (deny all) are right.
 - An entry is deleted when it is off the watchlist and has no ratings.
 - Each entry keeps a copy of the film, so listing films needs no call to TMDB.
+- `posterUrl` is saved only if it is a TMDB image address, so a request cannot make browsers load anything else.
 - Sample films have negative ids so they never clash with TMDB ids.
 
 ## API
 
 | Method and path | Body or query | Returns |
 |---|---|---|
+| `GET /api/config` | | `{ firebase }`, `null` if sign-in is off. The only public route |
+| `POST /api/library/me` | `{ memberId }` or `{ name }`, signed in | Library |
+| `POST /api/join` | `{ code }`, signed in | Nothing (204) |
 | `GET /api/films` | `?q=title` | `{ source, films }` |
 | `GET /api/library` | | Library |
 | `POST /api/library/members` | `{ name }` | Library |
@@ -111,7 +136,31 @@ Returning the whole library keeps the code simple. It would be wasteful with tho
 | `PUT /api/vote/choices/:memberId` | `{ filmId }` | `{ vote }` |
 | `DELETE /api/vote` | | `{ vote: null }` |
 
-Errors: `400` invalid input, `404` unknown member or no vote running, `409` name taken or vote already over, `502` TMDB unavailable.
+Errors: `401` not signed in, `403` no access, `400` invalid input, `404` unknown member or no vote running, `409` name taken or vote already over, `502` TMDB unavailable.
+
+## Sign-in
+
+It is on when `FIREBASE_API_KEY` is set. With `NODE_ENV=production` the API refuses to start without it.
+
+1. The web app asks `/api/config` and, if needed, signs in with Firebase (a Google popup).
+2. An interceptor adds the Firebase ID token to each call to `/api/`.
+3. `AuthGuard` verifies the token, then asks `AccessService` whether the verified email is in
+   `ALLOWED_EMAILS` or has joined.
+
+**One name per account.** The library holds `owners`, an email to member id map. `LibraryService.view()`
+removes it before anything is sent to a browser, replacing it with `me` and `claimed`. Ratings and votes
+are refused for any member but your own. Without sign-in, there are no accounts and the "I am" picker is used.
+
+**Invite link.** `#invite=<code>` is kept by `auth/invite.ts` (after `#`, so it never reaches server logs).
+After sign-in the app sends it to `POST /api/join`, the one route open to any verified account
+(`@SignedInOnly()`). `AccessStore` saves who joined, with a limit of 10 people in all (`MAX_PEOPLE` in
+`sign-in.settings.ts`).
+
+The browser's `EventSource` cannot send headers, so signed-in users get `TokenStream`, a small
+replacement built on `fetch`. The token is never put in a URL. A stream already open is not
+checked again until it reconnects.
+
+The `apiKey` in `/api/config` identifies the project. It is not a password.
 
 ## How suggestions are scored
 
@@ -195,14 +244,17 @@ not measured values.
 **Tune the scoring.** Edit `NEUTRAL`, `VETO`, `WATCHLIST_BONUS`, `DISLIKE_PENALTY`, `SEEN_PENALTY`, `MAX_SUGGESTIONS` or `NEW_PLACES` at the top of `recommend.ts`,
 then run `npm test`. Some tests expect exact scores, so update them on purpose.
 
+**Restyle the app.** The colours and corner radius are variables at the top of `web/src/styles.scss`.
+The design is dark and made for phones first: the navigation is a bar at the bottom.
+
 **Add a sample film.** Add a line to `sample-films.ts` with a new negative id.
 
-**Add a field to a film** (for example `posterUrl`):
+**Add a field to a film** (as was done for `posterUrl`):
 
 1. Add it to `api/src/films/film.ts` and `web/src/app/films/film.ts`. These two are kept in step by hand.
 2. Fill it in `films.service.ts` and `sample-films.ts`.
 3. Copy and validate it in `checkFilm()` in `library.service.ts`, or it is silently dropped.
-4. Handle films already saved without it, as `library.store.ts` does for `genres`.
+4. Handle films already saved without it, as `file-library.store.ts` does for `genres`.
 5. Show it in `film-card.html`, and update the film objects in the tests.
 
 **Add a page.** Create a component, add it to `app.routes.ts`, and link it in `app.html`.
@@ -210,9 +262,7 @@ then run `npm test`. Some tests expect exact scores, so update them on purpose.
 **Add an API route.** Add a method to a controller. A new controller or service must also be
 listed in `app.module.ts`.
 
-**Move to Firestore.** Replace `library.store.ts`. This is more than a swap: it is synchronous and
-Firestore is not, so `LibraryService` and the controllers must become `async`. The current code
-is safe from overlapping writes only because it is synchronous, so use Firestore transactions.
+**Add another storage.** Extend `LibraryStore` and `VectorStore`, then choose it in `storage/`.
 
 ## Tests and checks
 
@@ -245,7 +295,7 @@ npm run build
 ```
 
 End-to-end tests use a temporary data file, so they leave your own data alone.
-The TMDB and Gemini code is tested against fakes, not the real services.
+The TMDB, Gemini, Firebase and Firestore code is tested against fakes, not the real services.
 
 ### Tester subagent
 
@@ -258,14 +308,29 @@ limits, so review what it changed.
 
 - API imports end in `.js` (for example `'./film.js'`) although the files are `.ts`.
   ES modules require it.
-- Settings: `PORT` (default 3000), `TMDB_READ_TOKEN`, `GOOGLE_CLOUD_PROJECT`, `LIBRARY_FILE` (default `data/library.json`),
+- Settings: `PORT` (default 3000), `TMDB_READ_TOKEN`, `GOOGLE_CLOUD_PROJECT`, `FIREBASE_API_KEY`, `ALLOWED_EMAILS`, `INVITE_CODE`, `AUTH_DOMAIN`, `STORAGE`, `ACCESS_FILE`, `LIBRARY_FILE` (default `data/library.json`),
   `EMBEDDINGS_FILE` (default `data/embeddings.json`).
   `.env` is read from the folder the API is started in.
 - If you change `PORT`, change `web/proxy.conf.json` too.
 
-## Before putting it online
+## Online
 
-- Add sign-in. Today anyone who reaches the API can read and change everything.
-- Replace the JSON file: Cloud Run does not keep local files.
-- Limit how often the API can be called.
-- Route `/api` to the API in Firebase Hosting, since the dev proxy only exists locally.
+```mermaid
+flowchart LR
+  P[Phone] --> R[Cloud Run: website and API]
+  R --> F[(Firestore)]
+  R --> T[TMDB]
+  R --> G[Gemini]
+  S[Secret Manager: TMDB token] --> R
+```
+
+`Dockerfile` builds both apps into one image. With `WEB_DIR` set, the API also serves the website
+(`serve-web.ts`), so there is one address. With `AUTH_DOMAIN` set to that address, it also passes
+Firebase's sign-in pages through (`auth/auth-pages.ts`): phone browsers that separate storage per site
+otherwise lose the sign-in with "missing initial state". `deploy.ps1` has Cloud Build make the image and
+publishes it in `europe-west9`, running as its own service account with access to Firestore, Gemini and
+the one secret. `.gcloudignore` keeps `.env` and `data/` from being uploaded.
+
+- At most one instance, because the vote is held in memory. A restart cancels a running vote.
+- An open Tonight page keeps the instance busy through its live stream.
+- The address is public. Sign-in is what keeps strangers out; there is no limit on how often they can try.

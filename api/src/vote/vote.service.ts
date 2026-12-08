@@ -55,12 +55,17 @@ export class VoteService {
     return this.state.value;
   }
 
-  async start(memberIds: unknown): Promise<VoteState> {
+  /** `mayVote` leaves out viewers who cannot vote. Their tastes still count. */
+  async start(memberIds: unknown, mayVote: (id: string) => boolean = () => true): Promise<VoteState> {
     const { viewers, suggestions } = await this.recommendations.forMembers(memberIds);
+    const voters = viewers.filter((viewer) => mayVote(viewer.id));
+    if (!voters.length) {
+      throw new BadRequestException('Nobody watching has signed in yet, so nobody can vote.');
+    }
     if (!suggestions.length) {
       throw new BadRequestException('There is nothing to vote on. Add films to the watchlist.');
     }
-    return this.publish({ films: ballot(suggestions), voters: viewers, choices: {}, winner: null });
+    return this.publish({ films: ballot(suggestions), voters, choices: {}, winner: null });
   }
 
   choose(memberId: string, filmId: unknown): VoteState {

@@ -15,36 +15,43 @@
 @if (results.error()) {
   <p role="alert">Could not get suggestions. Check that the API is running.</p>
 } @else if (results.isLoading()) {
-  <p>Thinking…</p>
+  <p class="muted status">Thinking…</p>
 } @else if (watching().size && results.hasValue()) {
   @if (results.value().suggestions.length > 1) {
-    <button type="button" (click)="startVote()">Start a vote</button>
+    <button type="button" class="primary vote" (click)="startVote()">Start a vote</button>
   }
   @if (voteError()) {
     <p role="alert">{{ voteError() }}</p>
   }
 
   <ol>
-    @for (suggestion of results.value().suggestions; track suggestion.film.id) {
+    @for (suggestion of results.value().suggestions; track suggestion.film.id; let best = $first) {
       <li>
-        @if (!suggestion.onWatchlist) {
-          <strong class="new">New for you</strong>
+        @if (best) {
+          <p class="label">Best match</p>
         }
-        <app-film-card [film]="suggestion.film" />
-        <ul>
-          @for (reason of suggestion.reasons; track reason) {
-            <li>{{ reason }}</li>
+        <app-film-card [film]="suggestion.film" [class.hero]="best">
+          @if (!suggestion.onWatchlist) {
+            <strong class="new">New for you</strong>
           }
-        </ul>
+          <details [open]="best">
+            <summary>Why this one</summary>
+            <ul>
+              @for (reason of suggestion.reasons; track reason) {
+                <li>{{ reason }}</li>
+              }
+            </ul>
+          </details>
+        </app-film-card>
       </li>
     } @empty {
-      <p>No suggestion. Rate a few more films, or add some to the watchlist.</p>
+      <li>No suggestion. Rate a few more films, or add some to the watchlist.</li>
     }
   </ol>
 
   @if (results.value().ruledOut.length) {
     <h3>Not tonight</h3>
-    <ul>
+    <ul class="muted">
       @for (item of results.value().ruledOut; track item.film.id) {
         <li>{{ item.film.title }}: {{ item.reason }}</li>
       }

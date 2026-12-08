@@ -4,6 +4,8 @@ export interface Film {
   year: number | null;
   overview: string;
   genres: string[];
+  /** A TMDB poster. Sample films have none. */
+  posterUrl?: string;
 }
 
 export interface FilmSearchResult {

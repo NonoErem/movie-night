@@ -1,3 +1,48 @@
-body { margin: 0; font-family: system-ui, sans-serif; }
-input, button { font: inherit; padding: 0.4rem 0.7rem; }
-button[aria-pressed='true']:not(.star) { background: #1f2937; color: white; }
+/* The look of the app. Change these to restyle everything. */
+:root {
+  --bg: #17161b;
+  --surface: #222127;
+  --surface-raised: #2e2c35;
+  --text: #f4f2ee;
+  --muted: #b4b2a9;
+  --accent: #fac775;
+  --on-accent: #412402;
+  --danger: #f09595;
+  --radius: 0.9rem;
+  color-scheme: dark;
+}
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font-family: system-ui, sans-serif;
+  line-height: 1.45;
+}
+
+h1, h2, h3, p { margin: 0; }
+h2 { font-size: 1.35rem; margin: 1.25rem 0 0.75rem; }
+
+input, button {
+  font: inherit;
+  color: inherit;
+  min-height: 2.6rem;
+  padding: 0.4rem 1rem;
+  border-radius: 999px;
+  border: 1px solid var(--surface-raised);
+  background: var(--surface);
+}
+button { cursor: pointer; }
+input::placeholder { color: var(--muted); }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+button[aria-pressed='true']:not(.star):not(.choice),
+button.primary {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--on-accent);
+  font-weight: 600;
+}
+
+[role='alert'] { color: var(--danger); margin: 0.75rem 0; }
+.muted, footer { color: var(--muted); font-size: 0.85rem; }

@@ -1,0 +1,104 @@
+import type { INestApplication } from '@nestjs/common';
+import { Test } from '@nestjs/testing';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import request from 'supertest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { AppModule } from '../src/app.module.js';
+import { TokenVerifier } from '../src/auth/token-verifier.js';
+
+const film = { id: -1, title: 'Spirited Away', year: 2001, overview: 'Spirits.', genres: ['Animation'] };
+const up = { id: -2, title: 'Up', year: 2009, overview: 'Balloons.', genres: ['Animation'] };
+
+describe('One name per account (e2e)', () => {
+  const folder = mkdtempSync(join(tmpdir(), 'movie-night-names-'));
+  let app: INestApplication;
+
+  const as = (who: string) => {
+    const agent = request(app.getHttpServer());
+    const auth = (test: request.Test) => test.set('Authorization', `Bearer ${who}`);
+    return {
+      get: (path: string) => auth(agent.get(path)),
+      post: (path: string, body: object) => auth(agent.post(path)).send(body),
+      put: (path: string, body: object) => auth(agent.put(path)).send(body),
+    };
+  };
+
+  beforeAll(async () => {
+    // A name that existed before accounts did.
+    writeFileSync(
+      join(folder, 'library.json'),
+      JSON.stringify({
+        members: [{ id: 'old-sam', name: 'Sam' }, { id: 'kid', name: 'Kid' }],
+        entries: [film, up].map((f) => ({ film: f, onWatchlist: true, ratings: {} })),
+      }),
+    );
+    vi.stubEnv('TMDB_READ_TOKEN', '');
+    vi.stubEnv('GOOGLE_CLOUD_PROJECT', '');
+    vi.stubEnv('LIBRARY_FILE', join(folder, 'library.json'));
+    vi.stubEnv('ACCESS_FILE', join(folder, 'access.json'));
+    vi.stubEnv('FIREBASE_API_KEY', 'public-key');
+    vi.stubEnv('GOOGLE_CLOUD_PROJECT', 'test-project');
+    vi.stubEnv('EMBEDDINGS_FILE', join(folder, 'embeddings.json'));
+    vi.stubEnv('ALLOWED_EMAILS', 'sam@example.com,alex@example.com');
+    const moduleRef = await Test.createTestingModule({ imports: [AppModule] })
+      .overrideProvider(TokenVerifier)
+      .useValue({ verify: async (who: string) => ({ email: `${who}@example.com`, email_verified: true }) })
+      .overrideProvider((await import('../src/embeddings/embeddings.service.js')).EmbeddingsService)
+      .useValue({ vectors: async () => new Map() })
+      .compile();
+    app = moduleRef.createNestApplication();
+    app.setGlobalPrefix('api');
+    await app.init();
+  });
+
+  afterAll(async () => {
+    await app.close();
+    vi.unstubAllEnvs();
+    rmSync(folder, { recursive: true, force: true });
+  });
+
+  it('asks a new account for a name, and never shows who owns which', async () => {
+    const res = await as('sam').get('/api/library').expect(200);
+    expect(res.body.me).toBeNull();
+    expect(res.body.claimed).toEqual([]);
+    expect(JSON.stringify(res.body)).not.toContain('example.com');
+  });
+
+  it('gives each name to one account only', async () => {
+    const sam = await as('sam').post('/api/library/me', { memberId: 'old-sam' }).expect(201);
+    expect(sam.body.me).toBe('old-sam');
+
+    await as('alex').post('/api/library/me', { memberId: 'old-sam' }).expect(409);
+    await as('alex').post('/api/library/me', { name: 'sam' }).expect(409);
+    await as('alex').post('/api/library/me', {}).expect(400);
+    const alex = await as('alex').post('/api/library/me', { name: 'Alex' }).expect(201);
+    expect(alex.body.claimed).toHaveLength(2);
+    expect(JSON.stringify(alex.body)).not.toContain('example.com');
+
+    // One name per account, and no extra names on the side.
+    await as('sam').post('/api/library/me', { name: 'Second' }).expect(409);
+    await as('sam').post('/api/library/members', { name: 'Second' }).expect(403);
+  });
+
+  it('lets people rate only as themselves', async () => {
+    const rate = (who: string, member: string) =>
+      as(who).put(`/api/library/films/-1/ratings/${member}`, { film, stars: 4 });
+    await rate('alex', 'old-sam').expect(403);
+    await rate('alex', 'kid').expect(403);
+    const res = await rate('sam', 'old-sam').expect(200);
+    expect(JSON.stringify(res.body)).not.toContain('example.com');
+  });
+
+  it('asks only people with an account to vote, each for themselves', async () => {
+    await as('sam').post('/api/vote', { members: ['kid'] }).expect(400);
+    const started = await as('sam').post('/api/vote', { members: ['old-sam', 'kid'] }).expect(201);
+    expect(started.body.vote.voters).toEqual([{ id: 'old-sam', name: 'Sam' }]);
+
+    const choice = { filmId: started.body.vote.films[0].id };
+    await as('alex').put('/api/vote/choices/old-sam', choice).expect(403);
+    const done = await as('sam').put('/api/vote/choices/old-sam', choice).expect(200);
+    expect(done.body.vote.winner).not.toBeNull();
+  });
+});

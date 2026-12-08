@@ -97,6 +97,12 @@ Without a key, the app only knows 8 sample films.
 
 Keep the token private. Git already ignores `.env`.
 
+Real films come with posters. For films you saved before, run this once from the `api` folder:
+
+```powershell
+npm run posters
+```
+
 ## 7. Better suggestions with Gemini (optional)
 
 Gemini compares what films are about, so two thrillers are no longer treated as the same thing.
@@ -121,15 +127,98 @@ When it works, reasons include "Closest film Sam rated: ...". Each film is sent 
 Only its title, year, genres and summary are sent, never names or ratings. Google charges a small
 amount for this, so keep a budget alert.
 
+## 8. Sign in with Google (optional on your computer)
+
+With this on, only the people you list, or who got your invite link, can use the app.
+
+1. In the [Firebase console](https://console.firebase.google.com/), add Firebase to your Google Cloud project.
+2. Under **Authentication**, enable **Google** sign-in. In its **Settings**, check that `localhost`
+   is under **Authorized domains**, and add it if not.
+3. Under **Project settings**, register a web app and find the `apiKey` in its `firebaseConfig`.
+4. In `api/.env`, set `GOOGLE_CLOUD_PROJECT`, `FIREBASE_API_KEY` and `ALLOWED_EMAILS`
+   (the family's Google addresses, separated by commas).
+5. Restart the API and reload the page.
+
+### One name per person
+
+With sign-in on, each Google account chooses a name the first time, and keeps it. Only that account can
+rate and vote with it. Names created before can be claimed by whoever they belong to, with their ratings.
+A name nobody claimed can still be picked as watching on **Tonight**, but cannot rate or vote, so a child
+without a Google account cannot do either.
+
+If someone took the wrong name, open the document `family/library` in the Firestore console and delete
+their line under `owners`. They choose again on their next visit.
+
+### Invite people with a link
+
+Set `INVITE_CODE` in `api/.env` to a long random text (16 characters or more). Anyone who opens
+`<the app's address>/#invite=<the code>` and signs in with Google gets in, until **10 people** use the
+app, counting those in `ALLOWED_EMAILS`.
+
+- **Share the link only with people you trust.** Whoever has it can take a free place, and then sees
+  and changes everything. Never put it on your portfolio or GitHub.
+- **Stop new joins:** change or empty `INVITE_CODE`, then restart (online: deploy again).
+- **Remove someone who joined:** delete their address from the document `family/access` in the
+  Firestore console (on your computer without Firestore: `api/data/access.json`), and change the code,
+  or the old link lets them back in. It takes effect within a minute.
+With sign-in on, voting from a phone over Wi-Fi (section 5) also needs your computer's address
+under **Authorized domains**.
+
+## 9. Keep your data in Firestore (needed to put the app online)
+
+1. In the [Firebase console](https://console.firebase.google.com/), create a **Firestore Database** in
+   **production mode**, with the name `(default)`. Choose a location near you: it cannot be changed.
+2. Sign in with the Google Cloud CLI as in section 7.
+3. In `api/.env`, set `GOOGLE_CLOUD_PROJECT`.
+4. Copy what you already have, from the `api` folder:
+
+```powershell
+npm run migrate
+```
+
+5. In `api/.env`, set `STORAGE=firestore` and restart the API.
+
+The copy happens only into an empty database, and your local files stay where they are.
+
+## 10. Put it online
+
+Your family can then use it from any phone, with your computer off. You need sections 6, 8 and 9 done,
+and the Google Cloud CLI signed in with `gcloud auth login`.
+
+From the project folder:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\deploy.ps1
+```
+
+It takes a few minutes and ends with the app's address. The first time, register that address twice:
+
+1. [Firebase console](https://console.firebase.google.com/), **Authentication > Settings > Authorized domains**:
+   add the address without `https://`.
+2. [Google Cloud credentials](https://console.cloud.google.com/apis/credentials): open the **Web client** under
+   OAuth 2.0 Client IDs and add `https://<address>/__/auth/handler` to **Authorized redirect URIs**.
+
+Then run the command **a second time**, so sign-in uses the app's own address. Without this, sign-in
+fails on some phones with "missing initial state".
+
+Tell your family to open the link in Chrome or Safari: Google refuses to sign in inside the browsers
+built into messaging apps.
+
+- **Publish a change to the app or its settings:** run the same command again. New people only need the invite link.
+- **Take it offline:** delete the `movie-night` service in the [Cloud Run console](https://console.cloud.google.com/run).
+- **Cost:** a family's use should stay small, but Google can charge, so keep your budget alert.
+
 ## Your data
 
-Everything is saved in `api/data/library.json` on this computer.
+Everything is saved in `api/data/library.json` on this computer, unless you chose Firestore (section 9).
+With Firestore, it is in the document `family/library`, which you can see and edit in the console.
 
 - **Back up:** copy that file.
 - **Start over:** delete it.
 - **Rename or remove a person:** there is no button yet. Stop the API and edit the file.
 
-There is no sign-in, so anyone using the app can rate as anyone. Do not put it online as it is.
+Without sign-in (section 8), anyone who reaches the app can read and change everything. Even with it,
+family members can rate as one another.
 
 ## Problems
 
@@ -140,5 +229,8 @@ There is no sign-in, so anyone using the app can rate as anyone. Do not put it o
 | "The film database is not responding" | Check your internet connection and the TMDB token. |
 | Port 3000 or 4200 already in use | Stop the other program, or the earlier copy of the app. |
 | No "Closest film" reasons | Rate at least 3 films each, then look in terminal 1 for a line starting "Gemini is not available". |
+| "This account does not have access" | Open the invite link, or add the address to `ALLOWED_EMAILS` and restart. |
+| "Movie Night is full" | Remove someone (section 8).  |
+| `auth/unauthorized-domain` when signing in | Add `localhost` under **Authorized domains** (section 8). |
 | Only sample films appear | Check that the file is `api/.env`, then restart the API. |
 | A search with an empty box shows nothing | Normal with real data. Type a title. |
