@@ -8,7 +8,7 @@ import { FilmsController } from './films/films.controller.js';
 import { FilmsService } from './films/films.service.js';
 import { LibraryController } from './library/library.controller.js';
 import { LibraryService } from './library/library.service.js';
-import { LibraryStore } from './library/library.store.js';
+import { storageProviders } from './storage/storage.providers.js';
 import { RecommendationsController } from './recommendations/recommendations.controller.js';
 import { RecommendationsService } from './recommendations/recommendations.service.js';
 import { VoteController } from './vote/vote.controller.js';
@@ -16,6 +16,6 @@ import { VoteService } from './vote/vote.service.js';
 
 @Module({
   controllers: [ConfigController, FilmsController, LibraryController, RecommendationsController, VoteController],
-  providers: [{ provide: APP_GUARD, useClass: AuthGuard }, TokenVerifier, EmbeddingsService, FilmsService, LibraryService, LibraryStore, RecommendationsService, VoteService],
+  providers: [{ provide: APP_GUARD, useClass: AuthGuard }, TokenVerifier, EmbeddingsService, FilmsService, LibraryService, ...storageProviders, RecommendationsService, VoteService],
 })
 export class AppModule {}

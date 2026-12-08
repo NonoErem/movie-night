@@ -137,9 +137,26 @@ To add or remove someone, edit `ALLOWED_EMAILS` and restart the API.
 With sign-in on, voting from a phone over Wi-Fi (section 5) also needs your computer's address
 under **Authorized domains**.
 
+## 9. Keep your data in Firestore (needed to put the app online)
+
+1. In the [Firebase console](https://console.firebase.google.com/), create a **Firestore Database** in
+   **production mode**, with the name `(default)`. Choose a location near you: it cannot be changed.
+2. Sign in with the Google Cloud CLI as in section 7.
+3. In `api/.env`, set `GOOGLE_CLOUD_PROJECT`.
+4. Copy what you already have, from the `api` folder:
+
+```powershell
+npm run migrate
+```
+
+5. In `api/.env`, set `STORAGE=firestore` and restart the API.
+
+The copy happens only into an empty database, and your local files stay where they are.
+
 ## Your data
 
-Everything is saved in `api/data/library.json` on this computer.
+Everything is saved in `api/data/library.json` on this computer, unless you chose Firestore (section 9).
+With Firestore, it is in the document `family/library`, which you can see and edit in the console.
 
 - **Back up:** copy that file.
 - **Start over:** delete it.

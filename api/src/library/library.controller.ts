@@ -7,12 +7,12 @@ export class LibraryController {
   constructor(private readonly library: LibraryService) {}
 
   @Get()
-  get(): Library {
+  get(): Promise<Library> {
     return this.library.get();
   }
 
   @Post('members')
-  addMember(@Body() body?: { name?: unknown }): Library {
+  addMember(@Body() body?: { name?: unknown }): Promise<Library> {
     return this.library.addMember(body?.name);
   }
 
@@ -20,7 +20,7 @@ export class LibraryController {
   setWatchlist(
     @Param('filmId', ParseIntPipe) filmId: number,
     @Body() body?: { film?: unknown; onWatchlist?: unknown },
-  ): Library {
+  ): Promise<Library> {
     return this.library.setWatchlist(filmId, body?.film, body?.onWatchlist);
   }
 
@@ -29,7 +29,7 @@ export class LibraryController {
     @Param('filmId', ParseIntPipe) filmId: number,
     @Param('memberId') memberId: string,
     @Body() body?: { film?: unknown; stars?: unknown },
-  ): Library {
+  ): Promise<Library> {
     return this.library.rate(filmId, memberId, body?.film, body?.stars);
   }
 }

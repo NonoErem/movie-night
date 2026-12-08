@@ -8,25 +8,24 @@ import { LibraryStore } from './library.store.js';
 export class LibraryService {
   constructor(private readonly store: LibraryStore) {}
 
-  get(): Library {
+  get(): Promise<Library> {
     return this.store.read();
   }
 
-  addMember(name: unknown): Library {
+  addMember(name: unknown): Promise<Library> {
     const trimmed = typeof name === 'string' ? name.trim() : '';
     if (!trimmed || trimmed.length > 30) {
       throw new BadRequestException('A name needs 1 to 30 characters.');
     }
-    const library = this.store.read();
-    if (library.members.some((m) => m.name.toLowerCase() === trimmed.toLowerCase())) {
-      throw new ConflictException('That name is already used.');
-    }
-    library.members.push({ id: randomUUID(), name: trimmed });
-    this.store.write(library);
-    return library;
+    return this.store.update((library) => {
+      if (library.members.some((m) => m.name.toLowerCase() === trimmed.toLowerCase())) {
+        throw new ConflictException('That name is already used.');
+      }
+      library.members.push({ id: randomUUID(), name: trimmed });
+    });
   }
 
-  setWatchlist(filmId: number, film: unknown, onWatchlist: unknown): Library {
+  setWatchlist(filmId: number, film: unknown, onWatchlist: unknown): Promise<Library> {
     if (typeof onWatchlist !== 'boolean') {
       throw new BadRequestException('onWatchlist must be true or false.');
     }
@@ -36,7 +35,7 @@ export class LibraryService {
   }
 
   /** A null rating removes the member's stars. */
-  rate(filmId: number, memberId: string, film: unknown, stars: unknown): Library {
+  rate(filmId: number, memberId: string, film: unknown, stars: unknown): Promise<Library> {
     const valid = stars === null || (Number.isInteger(stars) && Number(stars) >= 1 && Number(stars) <= 5);
     if (!valid) {
       throw new BadRequestException('Stars must be a whole number from 1 to 5, or null.');
@@ -57,23 +56,22 @@ export class LibraryService {
     filmId: number,
     film: unknown,
     change: (entry: LibraryEntry, library: Library) => void,
-  ): Library {
+  ): Promise<Library> {
     const checked = this.checkFilm(filmId, film);
-    const library = this.store.read();
-    const existing = library.entries.find((e) => e.film.id === filmId);
-    const entry = existing ?? { film: checked, onWatchlist: false, ratings: {} };
+    return this.store.update((library) => {
+      const existing = library.entries.find((e) => e.film.id === filmId);
+      const entry = existing ?? { film: checked, onWatchlist: false, ratings: {} };
 
-    change(entry, library);
-    entry.film = checked;
+      change(entry, library);
+      entry.film = checked;
 
-    // Keep only films somebody still cares about.
-    const keep = entry.onWatchlist || Object.keys(entry.ratings).length > 0;
-    library.entries = library.entries.filter((e) => e !== entry);
-    if (keep) {
-      library.entries.push(entry);
-    }
-    this.store.write(library);
-    return library;
+      // Keep only films somebody still cares about.
+      const keep = entry.onWatchlist || Object.keys(entry.ratings).length > 0;
+      library.entries = library.entries.filter((e) => e !== entry);
+      if (keep) {
+        library.entries.push(entry);
+      }
+    });
   }
 
   /** Copies only the expected fields, so a request cannot store anything else. */

@@ -21,7 +21,7 @@ export class RecommendationsService {
 
   /** `method` set to "genres" leaves Gemini out, to compare the two. */
   async forMembers(memberIds: unknown, method?: string): Promise<Recommendations & { viewers: Member[] }> {
-    const library = this.library.get();
+    const library = await this.library.get();
     const viewers = Array.isArray(memberIds)
       ? library.members.filter((m) => memberIds.includes(m.id))
       : [];

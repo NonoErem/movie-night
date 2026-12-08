@@ -5,6 +5,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { AppModule } from '../src/app.module.js';
 import { signInSettings } from '../src/auth/sign-in.settings.js';
 import { TokenVerifier } from '../src/auth/token-verifier.js';
+import { storageKind } from '../src/storage/storage.kind.js';
 
 /** Stands in for Firebase: each fake token is a known account. */
 const accounts: Record<string, object> = {
@@ -66,6 +67,8 @@ describe('Sign-in (e2e)', () => {
   });
 
   it('refuses to run open by mistake', () => {
+    expect(() => storageKind({ NODE_ENV: 'production' })).toThrow('firestore');
+    expect(storageKind({})).toBe('file');
     expect(() => signInSettings({ NODE_ENV: 'production' })).toThrow('required in production');
     expect(() => signInSettings({ FIREBASE_API_KEY: 'k', GOOGLE_CLOUD_PROJECT: 'p' })).toThrow('ALLOWED_EMAILS');
     expect(signInSettings({})).toBeNull();
