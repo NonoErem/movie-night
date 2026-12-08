@@ -1,5 +1,8 @@
 main { max-width: 40rem; margin: 0 auto; padding: 1rem 1rem 6rem; }
-h1 { color: var(--accent); font-size: 1rem; letter-spacing: 0.02em; margin-bottom: 0.75rem; }
+header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 0.75rem; }
+h1 { color: var(--accent); font-size: 1rem; letter-spacing: 0.02em; margin: 0; }
+.languages { display: flex; gap: 0.35rem; }
+.languages button { padding: 0.25rem 0.7rem; min-height: 0; font-size: 0.8rem; }
 
 /* A tab bar within reach of a thumb. */
 nav {

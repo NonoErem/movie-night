@@ -21,4 +21,10 @@ describe('Films API (e2e)', () => {
     const res = await request(app.getHttpServer()).get('/api/films?q=paddington').expect(200);
     expect(res.body.films[0].title).toBe('Paddington 2');
   });
+
+  it('GET /api/films/translations knows only the offered languages', async () => {
+    await request(app.getHttpServer()).get('/api/films/translations?lang=fr&ids=1,-2,x').expect(200, {});
+    await request(app.getHttpServer()).get('/api/films/translations?lang=toString&ids=1').expect(400);
+    await request(app.getHttpServer()).get('/api/films/translations?ids=1').expect(400);
+  });
 });

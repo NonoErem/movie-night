@@ -1,5 +1,5 @@
 import { BadGatewayException, Injectable } from '@nestjs/common';
-import type { Film, FilmSearchResult } from './film.js';
+import { TRANSLATIONS, type Film, type FilmSearchResult, type FilmTranslation, type TranslationLanguage } from './film.js';
 import { SAMPLE_FILMS } from './sample-films.js';
 import { genreIds, genreNames } from './tmdb-genres.js';
 
@@ -17,6 +17,9 @@ export const POSTER_BASE = 'https://image.tmdb.org/t/p/w342';
 /** Lowercases and strips accents, so "amelie" finds "Amélie". */
 const normalize = (text: string) =>
   text.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase();
+
+/** Translations kept in memory, so TMDB is asked once for each film. */
+const MAX_CACHED = 5000;
 
 const ATTEMPTS = 5;
 const RETRY_MS = 300;
@@ -36,6 +39,8 @@ async function fetchRetrying(url: URL, token: string): Promise<Response | null> 
 
 @Injectable()
 export class FilmsService {
+  private readonly translated = new Map<string, FilmTranslation>();
+
   async search(query: string): Promise<FilmSearchResult> {
     const token = process.env.TMDB_READ_TOKEN;
     const q = query.trim();
@@ -72,6 +77,52 @@ export class FilmsService {
     const matches = await this.searchTmdb(film.title, token);
     const same = matches.find((m) => m.id === film.id) ?? matches.find((m) => m.year === film.year);
     return same?.posterUrl;
+  }
+
+  /**
+   * The text of some films in another language, keyed by film id. Films that cannot be
+   * fetched are left out, so the screen keeps their English text.
+   */
+  async translations(ids: number[], language: TranslationLanguage): Promise<Record<number, FilmTranslation>> {
+    const token = process.env.TMDB_READ_TOKEN;
+    if (!token) return {};
+    const found = await Promise.all(
+      ids.map(async (id) => [id, await this.translation(id, language, token)] as const),
+    );
+    return Object.fromEntries(found.flatMap(([id, text]) => (text ? [[id, text]] : [])));
+  }
+
+  private async translation(
+    id: number,
+    language: TranslationLanguage,
+    token: string,
+  ): Promise<FilmTranslation | undefined> {
+    const key = `${language}:${id}`;
+    const cached = this.translated.get(key);
+    if (cached) return cached;
+
+    const url = new URL(`https://api.themoviedb.org/3/movie/${id}`);
+    url.searchParams.set('language', TRANSLATIONS[language]);
+    const response = await fetchRetrying(url, token);
+    if (!response?.ok) return undefined;
+
+    const movie = (await response.json()) as TmdbMovie & {
+      original_title?: string;
+      original_language?: string;
+    };
+    // Without a translation TMDB sends the original title, which may be in a third language.
+    const untranslated =
+      !movie.overview &&
+      movie.title === movie.original_title &&
+      ![language, 'en'].includes(movie.original_language ?? '');
+    const translation: FilmTranslation = {
+      ...(movie.title && !untranslated && { title: movie.title }),
+      ...(movie.overview && { overview: movie.overview }),
+      ...(movie.poster_path && { posterUrl: POSTER_BASE + movie.poster_path }),
+    };
+    if (this.translated.size >= MAX_CACHED) this.translated.clear();
+    this.translated.set(key, translation);
+    return translation;
   }
 
   private searchTmdb(query: string, token: string): Promise<Film[]> {

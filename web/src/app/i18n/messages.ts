@@ -1,0 +1,248 @@
+/*
+ * Every word the app shows, once per language. French has the type of English,
+ * so a missing or misspelt entry stops the build.
+ */
+
+/** Why a film was ranked as it was, as the API sends it. */
+export type Reason =
+  | { key: 'onWatchlist' | 'unrated' }
+  | { key: 'rated'; name: string; stars: number }
+  | { key: 'likes' | 'dislikes' | 'lukewarm'; name: string; genre: string; stars: number }
+  | { key: 'closest'; name: string; filmId: number; title: string; stars: number }
+  | { key: 'unknown'; names: string[] };
+
+const EN = {
+  language: 'Language',
+  loading: 'Loading…',
+
+  chooseName: 'Choose your name',
+  nameIsYours: 'It will be yours: only you can rate and vote with it.',
+  alreadyInFamily: 'Already in the family?',
+  iAmName: (name: string) => `I am ${name}`,
+  otherwise: 'Otherwise, pick a new name.',
+  yourName: 'Your name',
+  continue: 'Continue',
+  signedInAs: (email: string) => `Signed in as ${email}`,
+  signOut: 'Sign out',
+  navSearch: 'Search',
+  navOurFilms: 'Our films',
+  navTonight: 'Tonight',
+  iAm: 'I am:',
+  addMember: 'Add a family member',
+  newMember: 'New family member',
+  addAName: 'Add a name',
+  add: 'Add',
+  hello: (name: string) => `Hello, ${name}`,
+  privateApp: 'This app is private. Sign in to continue.',
+  signIn: 'Sign in with Google',
+
+  searchHeading: 'What are we watching tonight?',
+  filmTitle: 'Film title',
+  search: 'Search',
+  searching: 'Searching…',
+  noFilms: 'No films found.',
+  typeATitle: 'Type a title to start.',
+  sampleFilms: 'Showing sample films.',
+  attribution: 'This product uses the TMDB API but is not endorsed or certified by TMDB.',
+  databaseDown: 'The film database is not responding. Click Search to try again.',
+  searchFailed: 'Search failed. Check that the API is running.',
+
+  onWatchlist: 'On watchlist ✓',
+  addToWatchlist: 'Add to watchlist',
+  yourRating: (title: string) => `Your rating for ${title}`,
+  outOfFive: (stars: number) => `${stars} out of 5`,
+  chooseToRate: 'Choose who you are to rate.',
+  watchlist: 'Watchlist',
+  nothingYet: 'Nothing yet. Add films from the search page.',
+  rated: 'Rated',
+
+  whoIsWatching: 'Who is watching tonight?',
+  addMembersFirst: 'Add family members above first.',
+  suggestionsFailed: 'Could not get suggestions. Check that the API is running.',
+  thinking: 'Thinking…',
+  startVote: 'Start a vote',
+  bestMatch: 'Best match',
+  newForYou: 'New for you',
+  why: 'Why this one',
+  noSuggestion: 'No suggestion. Rate a few more films, or add some to the watchlist.',
+  notTonight: 'Not tonight',
+
+  tonightIs: (title: string) => `Tonight: ${title}`,
+  voteInProgress: 'Vote in progress',
+  waitingFor: (names: string) => `Waiting for ${names}`,
+  pickOne: (name: string) => `${name}, pick one:`,
+  chooseToVote: 'To vote, choose your name next to "I am".',
+  notAVoter: 'You are not one of the voters this time.',
+  close: 'Close',
+  cancelVote: 'Cancel vote',
+
+  genre: (name: string) => name,
+  reason: (reason: Reason): string => {
+    switch (reason.key) {
+      case 'onWatchlist':
+        return 'On your watchlist';
+      case 'unrated':
+        return 'Nobody watching has rated it yet';
+      case 'rated':
+        return `${reason.name} rated it ${reason.stars}★`;
+      case 'likes':
+        return `${reason.name} likes ${reason.genre} (${reason.stars}★ on average)`;
+      case 'dislikes':
+        return `${reason.name} dislikes ${reason.genre} (${reason.stars}★ on average)`;
+      case 'lukewarm':
+        return `${reason.name} is lukewarm on ${reason.genre} (${reason.stars}★ on average)`;
+      case 'closest':
+        return `Closest film ${reason.name} rated: ${reason.title} (${reason.stars}★)`;
+      case 'unknown':
+        return `Not enough ratings yet to judge for ${reason.names.join(', ')}`;
+    }
+  },
+  /** The API writes its errors in English, so English shows them as they are. */
+  error: (message: string) => message,
+};
+
+export type Messages = typeof EN;
+
+const FR_GENRES: Record<string, string> = {
+  Action: 'Action', Adventure: 'Aventure', Animation: 'Animation', Comedy: 'Comédie', Crime: 'Crime',
+  Documentary: 'Documentaire', Drama: 'Drame', Family: 'Familial', Fantasy: 'Fantastique', History: 'Histoire',
+  Horror: 'Horreur', Music: 'Musique', Mystery: 'Mystère', Romance: 'Romance',
+  'Science Fiction': 'Science-Fiction', 'TV Movie': 'Téléfilm', Thriller: 'Thriller', War: 'Guerre', Western: 'Western',
+};
+
+const FR_ERRORS: Record<string, string> = {
+  'A name needs 1 to 30 characters.': 'Un prénom doit contenir de 1 à 30 caractères.',
+  'Choose who is watching.': 'Choisissez qui regarde.',
+  'Each person chooses their own name when they sign in.': 'Chacun choisit son prénom en se connectant.',
+  'No vote is running.': 'Aucun vote n’est en cours.',
+  'Nobody watching has signed in yet, so nobody can vote.':
+    'Aucun des spectateurs ne s’est encore connecté, personne ne peut voter.',
+  'Please sign in.': 'Veuillez vous connecter.',
+  'That film is not in this vote.': 'Ce film ne fait pas partie de ce vote.',
+  'That invite link is not valid.': 'Ce lien d’invitation n’est pas valide.',
+  'That name is already taken.': 'Ce prénom est déjà pris.',
+  'That name is already used.': 'Ce prénom est déjà utilisé.',
+  'The film database is not responding.': 'La base de films ne répond pas.',
+  'The vote is over.': 'Le vote est terminé.',
+  'There is nothing to vote on. Add films to the watchlist.':
+    'Il n’y a rien à départager. Ajoutez des films à la liste.',
+  'This account does not have access. Ask for the invite link.':
+    'Ce compte n’a pas accès. Demandez le lien d’invitation.',
+  'Unknown family member.': 'Membre de la famille inconnu.',
+  'You already have a name.': 'Vous avez déjà un prénom.',
+  'You are not part of this vote.': 'Vous ne participez pas à ce vote.',
+  'You can only rate and vote as yourself.': 'Vous ne pouvez noter et voter qu’en votre nom.',
+  'Could not reach the API.': 'Impossible de joindre l’API.',
+  'Could not reach the API. Reload the page to try again.':
+    'Impossible de joindre l’API. Rechargez la page pour réessayer.',
+  'Could not use the invite link.': 'Impossible d’utiliser le lien d’invitation.',
+};
+
+/** Messages with a value in them. */
+const FR_PATTERNS: [RegExp, (value: string) => string][] = [
+  [/^Movie Night is full: (\d+) people already use it\.$/, (n) => `Movie Night est complet : ${n} personnes l’utilisent déjà.`],
+  [/^Sign-in did not finish \((.+)\)\.$/, (code) => `La connexion n’a pas abouti (${code}).`],
+];
+
+const number = (value: number) => value.toLocaleString('fr-FR');
+
+const FR: Messages = {
+  language: 'Langue',
+  loading: 'Chargement…',
+
+  chooseName: 'Choisissez votre prénom',
+  nameIsYours: 'Il sera à vous : vous seul pourrez noter et voter avec.',
+  alreadyInFamily: 'Déjà dans la famille ?',
+  iAmName: (name) => `Je suis ${name}`,
+  otherwise: 'Sinon, choisissez un nouveau prénom.',
+  yourName: 'Votre prénom',
+  continue: 'Continuer',
+  signedInAs: (email) => `Compte : ${email}`,
+  signOut: 'Se déconnecter',
+  navSearch: 'Recherche',
+  navOurFilms: 'Nos films',
+  navTonight: 'Ce soir',
+  iAm: 'Je suis :',
+  addMember: 'Ajouter un membre de la famille',
+  newMember: 'Nouveau membre de la famille',
+  addAName: 'Ajouter un prénom',
+  add: 'Ajouter',
+  hello: (name) => `Bonjour, ${name}`,
+  privateApp: 'Cette application est privée. Connectez-vous pour continuer.',
+  signIn: 'Se connecter avec Google',
+
+  searchHeading: 'On regarde quoi ce soir ?',
+  filmTitle: 'Titre du film',
+  search: 'Chercher',
+  searching: 'Recherche en cours…',
+  noFilms: 'Aucun film trouvé.',
+  typeATitle: 'Saisissez un titre pour commencer.',
+  sampleFilms: 'Films d’exemple.',
+  attribution: 'Ce produit utilise l’API TMDB mais n’est ni approuvé ni certifié par TMDB.',
+  databaseDown: 'La base de films ne répond pas. Cliquez sur Chercher pour réessayer.',
+  searchFailed: 'La recherche a échoué. Vérifiez que l’API est lancée.',
+
+  onWatchlist: 'Dans la liste ✓',
+  addToWatchlist: 'Ajouter à la liste',
+  yourRating: (title) => `Votre note pour ${title}`,
+  outOfFive: (stars) => `${stars} sur 5`,
+  chooseToRate: 'Choisissez qui vous êtes pour noter.',
+  watchlist: 'À voir',
+  nothingYet: 'Rien pour l’instant. Ajoutez des films depuis la recherche.',
+  rated: 'Notés',
+
+  whoIsWatching: 'Qui regarde ce soir ?',
+  addMembersFirst: 'Ajoutez d’abord des membres de la famille ci-dessus.',
+  suggestionsFailed: 'Impossible d’obtenir des suggestions. Vérifiez que l’API est lancée.',
+  thinking: 'Réflexion…',
+  startVote: 'Lancer un vote',
+  bestMatch: 'Meilleur choix',
+  newForYou: 'Nouveau pour vous',
+  why: 'Pourquoi ce film',
+  noSuggestion: 'Aucune suggestion. Notez quelques films de plus, ou ajoutez-en à la liste.',
+  notTonight: 'Pas ce soir',
+
+  tonightIs: (title) => `Ce soir : ${title}`,
+  voteInProgress: 'Vote en cours',
+  waitingFor: (names) => `En attente : ${names}`,
+  pickOne: (name) => `${name}, choisissez un film :`,
+  chooseToVote: 'Pour voter, choisissez votre prénom à côté de « Je suis ».',
+  notAVoter: 'Vous ne faites pas partie des votants cette fois.',
+  close: 'Fermer',
+  cancelVote: 'Annuler le vote',
+
+  genre: (name) => FR_GENRES[name] ?? name,
+  reason: (reason) => {
+    switch (reason.key) {
+      case 'onWatchlist':
+        return 'Dans votre liste';
+      case 'unrated':
+        return 'Aucun des spectateurs ne l’a encore noté';
+      case 'rated':
+        return `${reason.name} lui a donné ${number(reason.stars)}★`;
+      case 'likes':
+        return `${reason.name} aime le genre ${FR.genre(reason.genre)} (${number(reason.stars)}★ en moyenne)`;
+      case 'dislikes':
+        return `${reason.name} n’aime pas le genre ${FR.genre(reason.genre)} (${number(reason.stars)}★ en moyenne)`;
+      case 'lukewarm':
+        return `Avis mitigé pour ${reason.name} sur le genre ${FR.genre(reason.genre)} (${number(reason.stars)}★ en moyenne)`;
+      case 'closest':
+        return `Film le plus proche noté par ${reason.name} : ${reason.title} (${number(reason.stars)}★)`;
+      case 'unknown':
+        return `Pas encore assez de notes pour juger : ${reason.names.join(', ')}`;
+    }
+  },
+  error: (message) => {
+    const known = FR_ERRORS[message];
+    if (known) return known;
+    for (const [pattern, translate] of FR_PATTERNS) {
+      const match = pattern.exec(message);
+      if (match) return translate(match[1]);
+    }
+    return message;
+  },
+};
+
+export const MESSAGES = { en: EN, fr: FR };
+
+export type Language = keyof typeof MESSAGES;

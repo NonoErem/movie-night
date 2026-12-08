@@ -3,6 +3,7 @@ import { Injectable, inject, signal } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { FirebaseOptions, initializeApp } from 'firebase/app';
 import { Auth, GoogleAuthProvider, getAuth, onAuthStateChanged, signInWithPopup, signOut } from 'firebase/auth';
+import { LanguageService } from '../i18n/language.service';
 import { forgetInvite, pendingInvite, rememberInvite } from './invite';
 import { LiveStream, TokenStream } from './token-stream';
 
@@ -13,6 +14,7 @@ export type AuthState = 'loading' | 'off' | 'signed-out' | 'signed-in';
 export class AuthService {
   private readonly http = inject(HttpClient);
   private auth?: Auth;
+  private readonly i18n = inject(LanguageService);
   readonly state = signal<AuthState>('loading');
   readonly email = signal('');
   readonly error = signal('');
@@ -52,6 +54,7 @@ export class AuthService {
 
   async signIn(): Promise<void> {
     this.error.set('');
+    this.auth!.languageCode = this.i18n.language();
     try {
       await signInWithPopup(this.auth!, new GoogleAuthProvider());
     } catch (error) {

@@ -1,4 +1,5 @@
 import { Component, computed, inject } from '@angular/core';
+import { LanguageService } from '../i18n/language.service';
 import { FilmCard } from './film-card';
 import { LibraryService } from './library.service';
 
@@ -6,15 +7,15 @@ import { LibraryService } from './library.service';
   selector: 'app-our-films',
   imports: [FilmCard],
   template: `
-    <h2>Watchlist</h2>
+    <h2>{{ i18n.text().watchlist }}</h2>
     @for (entry of watchlist(); track entry.film.id) {
       <app-film-card [film]="entry.film" />
     } @empty {
-      <p>Nothing yet. Add films from the search page.</p>
+      <p>{{ i18n.text().nothingYet }}</p>
     }
 
     @if (rated().length) {
-      <h2>Rated</h2>
+      <h2>{{ i18n.text().rated }}</h2>
       @for (entry of rated(); track entry.film.id) {
         <app-film-card [film]="entry.film" />
       }
@@ -23,6 +24,7 @@ import { LibraryService } from './library.service';
   styles: 'app-film-card { margin-bottom: 0.75rem; }',
 })
 export class OurFilms {
+  protected readonly i18n = inject(LanguageService);
   private readonly library = inject(LibraryService);
 
   constructor() {

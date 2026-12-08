@@ -39,7 +39,7 @@ api/src/
     join.controller.ts       POST /api/join
   films/
     film.ts                  Film type
-    films.controller.ts      GET /api/films
+    films.controller.ts      GET /api/films and /api/films/translations
     films.service.ts         Searches TMDB, or the samples without a token
     sample-films.ts          The 8 offline films (negative ids)
     tmdb-genres.ts           TMDB genre id to name
@@ -70,6 +70,7 @@ web/src/app/
   app.routes.ts              The three pages
   auth/                      Sign-in, the token interceptor and the event stream that carries it
   films/                     Search page, Film type and the poster component
+  i18n/                      The words in each language, and translated film text
   library/
     library.service.ts       Shared state and API calls
     film-card.*              A film with its watchlist button and stars
@@ -125,6 +126,7 @@ Returning the whole library keeps the code simple. It would be wasteful with tho
 | `POST /api/library/me` | `{ memberId }` or `{ name }`, signed in | Library |
 | `POST /api/join` | `{ code }`, signed in | Nothing (204) |
 | `GET /api/films` | `?q=title` | `{ source, films }` |
+| `GET /api/films/translations` | `?lang=fr&ids=1,2` (40 at most) | `{ id: { title?, overview?, posterUrl? } }` |
 | `GET /api/library` | | Library |
 | `POST /api/library/members` | `{ name }` | Library |
 | `PUT /api/library/films/:filmId/watchlist` | `{ film, onWatchlist }` | Library |
@@ -137,6 +139,25 @@ Returning the whole library keeps the code simple. It would be wasteful with tho
 | `DELETE /api/vote` | | `{ vote: null }` |
 
 Errors: `401` not signed in, `403` no access, `400` invalid input, `404` unknown member or no vote running, `409` name taken or vote already over, `502` TMDB unavailable.
+
+## Languages
+
+Everything stored and compared is **English**: saved films, genres, Gemini vectors and the matching
+of duplicates. Only the screen is translated, so the language never changes a suggestion and two
+people can share one vote in two languages.
+
+- **App words:** `web/src/app/i18n/messages.ts`. French has the type of English, so a missing entry
+  stops the build.
+- **Film text:** `FilmTextService` collects the films on screen and asks
+  `/api/films/translations` for them in one go. The API asks TMDB once per film and keeps the answer
+  in memory. Show `filmText.film(film)`, but send `film` itself back to the API.
+- **Reasons:** the API sends data such as `{ key: 'likes', name, genre, stars }`, and the web app
+  words it.
+- **Errors:** the API writes them in English. French looks each one up by its exact text, so reword
+  an error in both places. An unknown one is shown in English.
+
+I chose this over Angular's built-in i18n, which builds a separate app for each language and cannot
+switch while running.
 
 ## Sign-in
 
@@ -246,6 +267,9 @@ then run `npm test`. Some tests expect exact scores, so update them on purpose.
 
 **Restyle the app.** The colours and corner radius are variables at the top of `web/src/styles.scss`.
 The design is dark and made for phones first: the navigation is a bar at the bottom.
+
+**Add a language.** Add its words to `messages.ts` and to `MESSAGES` there, its TMDB code to
+`TRANSLATIONS` in `api/src/films/film.ts`, and let `initial()` in `language.service.ts` accept it.
 
 **Add a sample film.** Add a line to `sample-films.ts` with a new negative id.
 

@@ -42,7 +42,7 @@ describe('App with sign-in', () => {
 
     expect(element.querySelector('nav')).toBeNull();
     http.expectNone('/api/library');
-    element.querySelector('button')!.click();
+    element.querySelector<HTMLButtonElement>('button.primary')!.click();
     expect(auth.signIn).toHaveBeenCalled();
 
     auth.state.set('signed-in');

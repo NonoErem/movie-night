@@ -5,6 +5,8 @@ import { AuthService } from '../auth/auth.service';
 import { LiveStream } from '../auth/token-stream';
 import { Film } from '../films/film';
 import { Poster } from '../films/poster';
+import { FilmTextService } from '../i18n/film-text.service';
+import { LanguageService } from '../i18n/language.service';
 import { LibraryService, Member } from '../library/library.service';
 
 export interface Vote {
@@ -28,6 +30,8 @@ export class VotePanel {
   private readonly http = inject(HttpClient);
   private readonly auth = inject(AuthService);
   protected readonly library = inject(LibraryService);
+  protected readonly i18n = inject(LanguageService);
+  protected readonly filmText = inject(FilmTextService);
   protected readonly vote = signal<Vote | null>(null);
   protected readonly error = signal('');
   private events?: LiveStream;

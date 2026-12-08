@@ -25,7 +25,7 @@ describe('recommend', () => {
     );
     expect(titles(result.suggestions)).toEqual(['New comedy', 'Documentary']);
     expect(result.suggestions[0].score).toBe(5);
-    expect(result.suggestions[0].reasons).toContain('Alex likes Comedy (4★ on average)');
+    expect(result.suggestions[0].reasons).toContainEqual({ key: 'likes', name: 'Alex', genre: 'Comedy', stars: 4 });
   });
 
   it('rules out a film one viewer would hate, even if another loves it', () => {
@@ -33,7 +33,7 @@ describe('recommend', () => {
 
     const together = recommend(lib, [sam, alex]);
     expect(together.suggestions).toEqual([]);
-    expect(together.ruledOut[0].reason).toBe('Alex dislikes Horror (1★ on average)');
+    expect(together.ruledOut[0].reasons).toEqual([{ key: 'dislikes', name: 'Alex', genre: 'Horror', stars: 1 }]);
 
     expect(titles(recommend(lib, [sam]).suggestions)).toEqual(['New horror']);
   });
@@ -49,7 +49,7 @@ describe('recommend', () => {
   it('says when there is not enough to go on', () => {
     const [suggestion] = recommend(library(entry('Mystery', ['Mystery'])), [sam]).suggestions;
     expect(suggestion.score).toBe(3.5);
-    expect(suggestion.reasons).toContain('Not enough ratings yet to judge for Sam');
+    expect(suggestion.reasons).toContainEqual({ key: 'unknown', names: ['Sam'] });
   });
 });
 
@@ -98,7 +98,7 @@ describe('recommend with a disliked genre', () => {
     const [mixed] = recommend(lib, [sam]).suggestions;
     // (5 + 2) / 2, plus 0.5 for the watchlist, minus 1.
     expect(mixed.score).toBe(3);
-    expect(mixed.reasons).toContain('Sam dislikes Thriller (2★ on average)');
+    expect(mixed.reasons).toContainEqual({ key: 'dislikes', name: 'Sam', genre: 'Thriller', stars: 2 });
   });
 });
 
@@ -125,7 +125,9 @@ describe('recommend with Gemini vectors', () => {
     const { suggestions } = recommend(lib, [sam], [], vectors);
     expect(titles(suggestions)).toEqual(['Clever', 'Gory']);
     expect(suggestions[0].score).toBeGreaterThan(suggestions[1].score);
-    expect(suggestions[0].reasons.join()).toMatch(/Closest film Sam rated: (Heist|Puzzle) \(5★\)/);
+    expect(suggestions[0].reasons).toContainEqual(
+      expect.objectContaining({ key: 'closest', name: 'Sam', title: expect.stringMatching(/Heist|Puzzle/), stars: 5 }),
+    );
   });
 
   it('waits for three ratings before using them', () => {

@@ -1,41 +1,50 @@
 <main>
-  <h1>Movie Night</h1>
+  <header>
+    <h1>Movie Night</h1>
+    <div class="languages" role="group" [attr.aria-label]="i18n.text().language">
+      @for (code of i18n.languages; track code) {
+        <button type="button" [attr.aria-pressed]="code === i18n.language()" (click)="i18n.select(code)">
+          {{ code.toUpperCase() }}
+        </button>
+      }
+    </div>
+  </header>
 
   @if (ready() && library.me() === null) {
-    <h2>Choose your name</h2>
-    <p class="muted">It will be yours: only you can rate and vote with it.</p>
+    <h2>{{ i18n.text().chooseName }}</h2>
+    <p class="muted">{{ i18n.text().nameIsYours }}</p>
 
     @if (library.unclaimed().length) {
-      <p>Already in the family?</p>
+      <p>{{ i18n.text().alreadyInFamily }}</p>
       <div class="members">
         @for (member of library.unclaimed(); track member.id) {
-          <button type="button" (click)="library.claim({ memberId: member.id })">I am {{ member.name }}</button>
+          <button type="button" (click)="library.claim({ memberId: member.id })">{{ i18n.text().iAmName(member.name) }}</button>
         }
       </div>
-      <p>Otherwise, pick a new name.</p>
+      <p>{{ i18n.text().otherwise }}</p>
     }
     <form (submit)="claimNew($event, username.value)">
-      <input #username maxlength="30" aria-label="Your name" placeholder="Your name" />
-      <button type="submit" class="primary">Continue</button>
+      <input #username maxlength="30" [attr.aria-label]="i18n.text().yourName" [placeholder]="i18n.text().yourName" />
+      <button type="submit" class="primary">{{ i18n.text().continue }}</button>
     </form>
 
     @if (library.error()) {
-      <p role="alert">{{ library.error() }}</p>
+      <p role="alert">{{ i18n.text().error(library.error()) }}</p>
     }
     <footer>
-      Signed in as {{ auth.email() }}
-      <button type="button" (click)="auth.signOut()">Sign out</button>
+      {{ i18n.text().signedInAs(auth.email()) }}
+      <button type="button" (click)="auth.signOut()">{{ i18n.text().signOut }}</button>
     </footer>
   } @else if (ready()) {
     <nav>
-      <a routerLink="/" routerLinkActive="active" [routerLinkActiveOptions]="{ exact: true }">Search</a>
-      <a routerLink="/our-films" routerLinkActive="active">Our films</a>
-      <a routerLink="/tonight" routerLinkActive="active">Tonight</a>
+      <a routerLink="/" routerLinkActive="active" [routerLinkActiveOptions]="{ exact: true }">{{ i18n.text().navSearch }}</a>
+      <a routerLink="/our-films" routerLinkActive="active">{{ i18n.text().navOurFilms }}</a>
+      <a routerLink="/tonight" routerLinkActive="active">{{ i18n.text().navTonight }}</a>
     </nav>
 
     @if (auth.state() === 'off') {
       <div class="members">
-        <span>I am:</span>
+        <span>{{ i18n.text().iAm }}</span>
         @for (member of library.members(); track member.id) {
           <button
             type="button"
@@ -46,39 +55,39 @@
           </button>
         }
         <details class="add" [open]="!library.members().length">
-          <summary aria-label="Add a family member">+</summary>
+          <summary [attr.aria-label]="i18n.text().addMember">+</summary>
           <form (submit)="add($event, name)">
-            <input #name maxlength="30" aria-label="New family member" placeholder="Add a name" />
-            <button type="submit">Add</button>
+            <input #name maxlength="30" [attr.aria-label]="i18n.text().newMember" [placeholder]="i18n.text().addAName" />
+            <button type="submit">{{ i18n.text().add }}</button>
           </form>
         </details>
       </div>
     } @else if (library.currentMember(); as member) {
-      <p class="muted">Hello, {{ member.name }}</p>
+      <p class="muted">{{ i18n.text().hello(member.name) }}</p>
     }
 
     @if (library.error()) {
-      <p role="alert">{{ library.error() }}</p>
+      <p role="alert">{{ i18n.text().error(library.error()) }}</p>
     }
 
     <router-outlet />
 
     @if (auth.state() === 'signed-in') {
       <footer>
-        Signed in as {{ auth.email() }}
-        <button type="button" (click)="auth.signOut()">Sign out</button>
+        {{ i18n.text().signedInAs(auth.email()) }}
+        <button type="button" (click)="auth.signOut()">{{ i18n.text().signOut }}</button>
       </footer>
     }
   } @else if (auth.state() === 'signed-out') {
     <div class="welcome">
-      <p>This app is private. Sign in to continue.</p>
-      <button type="button" class="primary" (click)="auth.signIn()">Sign in with Google</button>
+      <p>{{ i18n.text().privateApp }}</p>
+      <button type="button" class="primary" (click)="auth.signIn()">{{ i18n.text().signIn }}</button>
     </div>
   } @else if (!auth.error()) {
-    <p>Loading…</p>
+    <p>{{ i18n.text().loading }}</p>
   }
 
   @if (auth.error()) {
-    <p role="alert">{{ auth.error() }}</p>
+    <p role="alert">{{ i18n.text().error(auth.error()) }}</p>
   }
 </main>

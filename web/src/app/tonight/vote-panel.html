@@ -1,14 +1,14 @@
 @if (vote(); as vote) {
   <section aria-live="polite">
     @if (vote.winner) {
-      <h2>Tonight: {{ vote.winner.title }}</h2>
-      <app-poster class="winner" [film]="vote.winner" />
+      <h2>{{ i18n.text().tonightIs(filmText.film(vote.winner).title) }}</h2>
+      <app-poster class="winner" [film]="filmText.film(vote.winner)" />
     } @else {
-      <h2>Vote in progress</h2>
-      <p>Waiting for {{ waitingFor().join(', ') }}</p>
+      <h2>{{ i18n.text().voteInProgress }}</h2>
+      <p>{{ i18n.text().waitingFor(waitingFor().join(', ')) }}</p>
 
       @if (me(); as me) {
-        <p>{{ me.name }}, pick one:</p>
+        <p>{{ i18n.text().pickOne(me.name) }}</p>
         <div class="choices">
           @for (film of vote.films; track film.id) {
             <button
@@ -17,25 +17,25 @@
               [attr.aria-pressed]="vote.choices[me.id] === film.id"
               (click)="choose(film.id)"
             >
-              <app-poster [film]="film" />
-              <span>{{ film.title }}</span>
+              <app-poster [film]="filmText.film(film)" />
+              <span>{{ filmText.film(film).title }}</span>
             </button>
           }
         </div>
       } @else {
         @if (library.me() === undefined) {
-          <p>To vote, choose your name next to "I am".</p>
+          <p>{{ i18n.text().chooseToVote }}</p>
         } @else {
-          <p>You are not one of the voters this time.</p>
+          <p>{{ i18n.text().notAVoter }}</p>
         }
       }
     }
 
     @if (error()) {
-      <p role="alert">{{ error() }}</p>
+      <p role="alert">{{ i18n.text().error(error()) }}</p>
     }
     <button type="button" class="end" (click)="end()">
-      {{ vote.winner ? 'Close' : 'Cancel vote' }}
+      {{ vote.winner ? i18n.text().close : i18n.text().cancelVote }}
     </button>
   </section>
 }

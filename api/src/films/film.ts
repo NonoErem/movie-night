@@ -8,6 +8,18 @@ export interface Film {
   posterUrl?: string;
 }
 
+/** The languages the app is offered in, besides English, with TMDB's code for each. */
+export const TRANSLATIONS = { fr: 'fr-FR' } as const;
+
+export type TranslationLanguage = keyof typeof TRANSLATIONS;
+
+/** What differs from the English film. A missing field means "keep the English one". */
+export interface FilmTranslation {
+  title?: string;
+  overview?: string;
+  posterUrl?: string;
+}
+
 export interface FilmSearchResult {
   source: 'sample' | 'tmdb';
   films: Film[];

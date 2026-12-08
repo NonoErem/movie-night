@@ -22,22 +22,30 @@ const NEIGHBOURS = 3;
 /** The lower this is, the more the closest film outweighs the others. */
 const SHARPNESS = 0.05;
 
+/** Why a film was ranked as it was. Sent as data so each screen can word it in its own language. */
+export type Reason =
+  | { key: 'onWatchlist' | 'unrated' }
+  | { key: 'rated'; name: string; stars: number }
+  | { key: 'likes' | 'dislikes' | 'lukewarm'; name: string; genre: string; stars: number }
+  | { key: 'closest'; name: string; filmId: number; title: string; stars: number }
+  | { key: 'unknown'; names: string[] };
+
 export interface Suggestion {
   film: Film;
   score: number;
-  reasons: string[];
+  reasons: Reason[];
   onWatchlist: boolean;
 }
 
 export interface Recommendations {
   suggestions: Suggestion[];
-  ruledOut: { film: Film; reason: string }[];
+  ruledOut: { film: Film; reasons: Reason[] }[];
 }
 
 interface Guess {
   member: Member;
   stars: number;
-  reasons: string[];
+  reasons: Reason[];
   seen: boolean;
   dislikesGenre?: boolean;
 }
@@ -60,7 +68,7 @@ function closest(member: Member, film: Film, entries: LibraryEntry[], vectors: V
       const stars = e.ratings[member.id];
       const vector = vectors.get(e.film.id);
       if (!stars || !vector || e.film.id === film.id) return [];
-      return [{ title: e.film.title, stars, likeness: similarity(target, vector) }];
+      return [{ filmId: e.film.id, title: e.film.title, stars, likeness: similarity(target, vector) }];
     })
     .sort((a, b) => b.likeness - a.likeness);
   if (rated.length < MIN_RATED) return null;
@@ -69,7 +77,7 @@ function closest(member: Member, film: Film, entries: LibraryEntry[], vectors: V
   const weights = near.map((n) => Math.exp((n.likeness - near[0].likeness) / SHARPNESS));
   const total = weights.reduce((a, b) => a + b, 0);
   const stars = near.reduce((sum, n, i) => sum + n.stars * weights[i], 0) / total;
-  return { stars, title: near[0].title, rating: near[0].stars };
+  return { stars, filmId: near[0].filmId, title: near[0].title, rating: near[0].stars };
 }
 
 /** The average of a member's ratings for each genre of a film. */
@@ -88,11 +96,11 @@ function byGenre(member: Member, film: Film, entries: LibraryEntry[]) {
   const main = dislikesGenre
     ? lowest
     : genres.reduce((a, b) => (Math.abs(b.stars - NEUTRAL) > Math.abs(a.stars - NEUTRAL) ? b : a));
-  const verb = main.stars >= 4 ? 'likes' : main.stars <= VETO ? 'dislikes' : 'is lukewarm on';
+  const key = main.stars >= 4 ? 'likes' : main.stars <= VETO ? 'dislikes' : 'lukewarm';
   return {
     stars: average(genres.map((g) => g.stars)),
     dislikesGenre,
-    reason: `${member.name} ${verb} ${main.genre} (${round(main.stars)}★ on average)`,
+    reason: { key, name: member.name, genre: main.genre, stars: round(main.stars) } as const,
   };
 }
 
@@ -103,17 +111,19 @@ function byGenre(member: Member, film: Film, entries: LibraryEntry[]) {
 function guess(member: Member, entry: LibraryEntry, entries: LibraryEntry[], vectors: Vectors): Guess {
   const own = entry.ratings[member.id];
   if (own) {
-    return { member, stars: own, seen: true, reasons: [`${member.name} rated it ${own}★`] };
+    return { member, stars: own, seen: true, reasons: [{ key: 'rated', name: member.name, stars: own }] };
   }
 
   const genre = byGenre(member, entry.film, entries);
   const story = closest(member, entry.film, entries, vectors);
   const opinions = [genre?.stars, story?.stars].filter((stars) => stars !== undefined);
   const stars = opinions.length ? average(opinions) : NEUTRAL;
-  const reasons = [
-    genre?.reason,
-    story && `Closest film ${member.name} rated: ${story.title} (${story.rating}★)`,
-  ].filter((reason) => !!reason) as string[];
+  const reasons: Reason[] = [];
+  if (genre) reasons.push(genre.reason);
+  if (story) {
+    const { filmId, title, rating } = story;
+    reasons.push({ key: 'closest', name: member.name, filmId, title, stars: rating });
+  }
   return { member, stars, seen: false, dislikesGenre: genre?.dislikesGenre, reasons };
 }
 
@@ -161,16 +171,16 @@ export function recommend(
     const unhappy = guesses.find((g) => g.stars <= VETO);
     if (unhappy) {
       // Only explain rejections of films somebody asked for.
-      if (onWatchlist) ruledOut.push({ film, reason: unhappy.reasons.join('. ') });
+      if (onWatchlist) ruledOut.push({ film, reasons: unhappy.reasons });
       continue;
     }
 
     const seen = guesses.filter((g) => g.seen).length / guesses.length;
     const reasons = guesses.flatMap((g) => g.reasons);
-    if (onWatchlist) reasons.unshift('On your watchlist');
-    if (seen === 0) reasons.push('Nobody watching has rated it yet');
+    if (onWatchlist) reasons.unshift({ key: 'onWatchlist' });
+    if (seen === 0) reasons.push({ key: 'unrated' });
     const unknown = guesses.filter((g) => !g.reasons.length).map((g) => g.member.name);
-    if (unknown.length) reasons.push(`Not enough ratings yet to judge for ${unknown.join(', ')}`);
+    if (unknown.length) reasons.push({ key: 'unknown', names: unknown });
 
     const bonus = onWatchlist ? WATCHLIST_BONUS : 0;
     const penalty = guesses.some((g) => g.dislikesGenre) ? DISLIKE_PENALTY : 0;

@@ -1,12 +1,12 @@
-<app-poster [film]="film()" />
+<app-poster [film]="shown()" />
 
 <div class="info">
-  <h3>{{ film().title }}</h3>
+  <h3>{{ shown().title }}</h3>
   <p class="muted">
     @if (film().year) { {{ film().year }} }
-    @if (film().genres.length) { · {{ film().genres.join(', ') }} }
+    @if (film().genres.length) { · {{ genres() }} }
   </p>
-  <p class="overview">{{ film().overview }}</p>
+  <p class="overview">{{ shown().overview }}</p>
 
   <ng-content />
 
@@ -16,16 +16,16 @@
       [attr.aria-pressed]="onWatchlist()"
       (click)="library.setWatchlist(film(), !onWatchlist())"
     >
-      {{ onWatchlist() ? 'On watchlist ✓' : 'Add to watchlist' }}
+      {{ onWatchlist() ? i18n.text().onWatchlist : i18n.text().addToWatchlist }}
     </button>
 
     @if (library.currentMember()) {
-      <span class="stars" role="group" [attr.aria-label]="'Your rating for ' + film().title">
+      <span class="stars" role="group" [attr.aria-label]="i18n.text().yourRating(shown().title)">
         @for (star of stars; track star) {
           <button
             type="button"
             class="star"
-            [attr.aria-label]="star + ' out of 5'"
+            [attr.aria-label]="i18n.text().outOfFive(star)"
             [attr.aria-pressed]="star === myRating()"
             (click)="rate(star)"
           >
@@ -34,7 +34,7 @@
         }
       </span>
     } @else {
-      <small class="muted">Choose who you are to rate.</small>
+      <small class="muted">{{ i18n.text().chooseToRate }}</small>
     }
   </div>
 
