@@ -89,9 +89,9 @@ export class LibraryService {
 
   /** A null rating removes the member's stars. */
   rate(filmId: number, memberId: string, film: unknown, stars: unknown, email?: string): Promise<Library> {
-    const valid = stars === null || (Number.isInteger(stars) && Number(stars) >= 1 && Number(stars) <= 5);
+    const valid = stars === null || (Number.isInteger(stars) && Number(stars) >= 1 && Number(stars) <= 10);
     if (!valid) {
-      throw new BadRequestException('Stars must be a whole number from 1 to 5, or null.');
+      throw new BadRequestException('Stars must be a whole number from 1 to 10, or null.');
     }
     return this.updateEntry(filmId, film, (entry, library) => {
       this.checkIdentity(library, memberId, email);

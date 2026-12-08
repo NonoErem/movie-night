@@ -51,8 +51,8 @@ describe('Choosing a language', () => {
 
   it('words reasons and errors in French', () => {
     const { reason, error } = MESSAGES.fr;
-    expect(reason({ key: 'likes', name: 'Sam', genre: 'Comedy', stars: 4.5 })).toBe(
-      'Sam aime le genre Comédie (4,5★ en moyenne)',
+    expect(reason({ key: 'likes', name: 'Sam', genre: 'Comedy', stars: 8.5 })).toBe(
+      'Sam aime le genre Comédie (8,5/10 en moyenne)',
     );
     expect(error('Movie Night is full: 10 people already use it.')).toContain('10 personnes');
     expect(error('Something new.')).toBe('Something new.');

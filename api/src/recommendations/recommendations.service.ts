@@ -5,9 +5,9 @@ import type { Library, Member } from '../library/library.js';
 import { LibraryService } from '../library/library.service.js';
 import { recommend, type Recommendations } from './recommend.js';
 
-/** Genres the viewers have rated 4 stars or more. */
+/** Genres the viewers have rated 8 out of 10 or more. */
 function likedGenres(library: Library, viewers: Member[]): string[] {
-  const liked = library.entries.filter((e) => viewers.some((m) => e.ratings[m.id] >= 4));
+  const liked = library.entries.filter((e) => viewers.some((m) => e.ratings[m.id] >= 8));
   return [...new Set(liked.flatMap((e) => e.film.genres))];
 }
 

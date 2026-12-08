@@ -15,8 +15,8 @@ const library = (...entries: LibraryEntry[]): Library => ({ members: [sam, alex]
 const titles = (list: { film: { title: string } }[]) => list.map((s) => s.film.title);
 
 describe('recommend', () => {
-  const comedyFan = entry('Old comedy', ['Comedy'], { s: 5, a: 4 }, false);
-  const horrorHater = entry('Old horror', ['Horror'], { s: 5, a: 1 }, false);
+  const comedyFan = entry('Old comedy', ['Comedy'], { s: 10, a: 8 }, false);
+  const horrorHater = entry('Old horror', ['Horror'], { s: 10, a: 2 }, false);
 
   it('ranks the watchlist by what the group likes and explains why', () => {
     const result = recommend(
@@ -24,8 +24,8 @@ describe('recommend', () => {
       [sam, alex],
     );
     expect(titles(result.suggestions)).toEqual(['New comedy', 'Documentary']);
-    expect(result.suggestions[0].score).toBe(5);
-    expect(result.suggestions[0].reasons).toContainEqual({ key: 'likes', name: 'Alex', genre: 'Comedy', stars: 4 });
+    expect(result.suggestions[0].score).toBe(10);
+    expect(result.suggestions[0].reasons).toContainEqual({ key: 'likes', name: 'Alex', genre: 'Comedy', stars: 8 });
   });
 
   it('rules out a film one viewer would hate, even if another loves it', () => {
@@ -33,14 +33,14 @@ describe('recommend', () => {
 
     const together = recommend(lib, [sam, alex]);
     expect(together.suggestions).toEqual([]);
-    expect(together.ruledOut[0].reasons).toEqual([{ key: 'dislikes', name: 'Alex', genre: 'Horror', stars: 1 }]);
+    expect(together.ruledOut[0].reasons).toEqual([{ key: 'dislikes', name: 'Alex', genre: 'Horror', stars: 2 }]);
 
     expect(titles(recommend(lib, [sam]).suggestions)).toEqual(['New horror']);
   });
 
   it('puts a film everyone has seen below an equally liked new one', () => {
     const result = recommend(
-      library(comedyFan, entry('Seen', ['Comedy'], { s: 5, a: 4 }), entry('Unseen', ['Comedy'])),
+      library(comedyFan, entry('Seen', ['Comedy'], { s: 10, a: 8 }), entry('Unseen', ['Comedy'])),
       [sam, alex],
     );
     expect(titles(result.suggestions)).toEqual(['Unseen', 'Seen']);
@@ -48,7 +48,7 @@ describe('recommend', () => {
 
   it('says when there is not enough to go on', () => {
     const [suggestion] = recommend(library(entry('Mystery', ['Mystery'])), [sam]).suggestions;
-    expect(suggestion.score).toBe(3.5);
+    expect(suggestion.score).toBe(7);
     expect(suggestion.reasons).toContainEqual({ key: 'unknown', names: ['Sam'] });
   });
 });
@@ -68,7 +68,7 @@ describe('recommend beyond the watchlist', () => {
   });
 
   it('lets a much better liked film beat the watchlist', () => {
-    const loved = entry('Old comedy', ['Comedy'], { s: 5 }, false);
+    const loved = entry('Old comedy', ['Comedy'], { s: 10 }, false);
     const result = recommend(library(loved, entry('Wanted', [])), [sam], [film(901, 'New comedy', ['Comedy'])]);
     expect(titles(result.suggestions)).toEqual(['New comedy', 'Wanted']);
   });
@@ -82,30 +82,30 @@ describe('recommend beyond the watchlist', () => {
   });
 
   it('does not offer a seen film that is not on the watchlist, or list new films as ruled out', () => {
-    const hated = entry('Old horror', ['Horror'], { s: 1 }, false);
+    const hated = entry('Old horror', ['Horror'], { s: 2 }, false);
     const result = recommend(library(hated), [sam], [film(920, 'New horror', ['Horror'])]);
     expect(result).toEqual({ suggestions: [], ruledOut: [] });
   });
 });
 
 describe('recommend with a disliked genre', () => {
-  it('keeps the film but takes a point off and says why', () => {
+  it('keeps the film but takes points off and says why', () => {
     const lib = library(
-      entry('Old comedy', ['Comedy'], { s: 5 }, false),
-      entry('Old thriller', ['Thriller'], { s: 2 }, false),
+      entry('Old comedy', ['Comedy'], { s: 10 }, false),
+      entry('Old thriller', ['Thriller'], { s: 4 }, false),
       entry('Mixed', ['Comedy', 'Thriller']),
     );
     const [mixed] = recommend(lib, [sam]).suggestions;
-    // (5 + 2) / 2, plus 0.5 for the watchlist, minus 1.
-    expect(mixed.score).toBe(3);
-    expect(mixed.reasons).toContainEqual({ key: 'dislikes', name: 'Sam', genre: 'Thriller', stars: 2 });
+    // (10 + 4) / 2, plus 1 for the watchlist, minus 2.
+    expect(mixed.score).toBe(6);
+    expect(mixed.reasons).toContainEqual({ key: 'dislikes', name: 'Sam', genre: 'Thriller', stars: 4 });
   });
 });
 
 describe('recommend with Gemini vectors', () => {
-  const heist = entry('Heist', ['Thriller'], { s: 5 }, false);
-  const puzzle = entry('Puzzle', ['Thriller'], { s: 5 }, false);
-  const slasher = entry('Slasher', ['Thriller'], { s: 1 }, false);
+  const heist = entry('Heist', ['Thriller'], { s: 10 }, false);
+  const puzzle = entry('Puzzle', ['Thriller'], { s: 10 }, false);
+  const slasher = entry('Slasher', ['Thriller'], { s: 2 }, false);
   const clever = entry('Clever', ['Thriller']);
   const gory = entry('Gory', ['Thriller']);
   const lib = library(heist, puzzle, slasher, clever, gory);
@@ -126,7 +126,7 @@ describe('recommend with Gemini vectors', () => {
     expect(titles(suggestions)).toEqual(['Clever', 'Gory']);
     expect(suggestions[0].score).toBeGreaterThan(suggestions[1].score);
     expect(suggestions[0].reasons).toContainEqual(
-      expect.objectContaining({ key: 'closest', name: 'Sam', title: expect.stringMatching(/Heist|Puzzle/), stars: 5 }),
+      expect.objectContaining({ key: 'closest', name: 'Sam', title: expect.stringMatching(/Heist|Puzzle/), stars: 10 }),
     );
   });
 

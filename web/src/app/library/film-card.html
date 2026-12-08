@@ -18,14 +18,18 @@
     >
       {{ onWatchlist() ? i18n.text().onWatchlist : i18n.text().addToWatchlist }}
     </button>
+  </div>
+</div>
 
-    @if (library.currentMember()) {
+<div class="ratings">
+  @if (library.currentMember()) {
+    <div class="mine">
       <span class="stars" role="group" [attr.aria-label]="i18n.text().yourRating(shown().title)">
         @for (star of stars; track star) {
           <button
             type="button"
             class="star"
-            [attr.aria-label]="i18n.text().outOfFive(star)"
+            [attr.aria-label]="i18n.text().outOfTen(star)"
             [attr.aria-pressed]="star === myRating()"
             (click)="rate(star)"
           >
@@ -33,15 +37,18 @@
           </button>
         }
       </span>
-    } @else {
-      <small class="muted">{{ i18n.text().chooseToRate }}</small>
-    }
-  </div>
+      @if (myRating()) {
+        <output class="score">{{ myRating() }}/10</output>
+      }
+    </div>
+  } @else {
+    <small class="muted">{{ i18n.text().chooseToRate }}</small>
+  }
 
   @if (allRatings().length) {
     <p class="muted">
       @for (rating of allRatings(); track rating.name) {
-        <span class="rating">{{ rating.name }} {{ rating.stars }}★</span>
+        <span class="rating">{{ rating.name }} {{ rating.stars }}/10</span>
       }
     </p>
   }

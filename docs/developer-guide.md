@@ -102,9 +102,10 @@ Returning the whole library keeps the code simple. It would be wasteful with tho
     {
       "film": { "id": -1, "title": "Spirited Away", "year": 2001, "overview": "...", "genres": ["Animation"] },
       "onWatchlist": true,
-      "ratings": { "a-uuid": 4 }
+      "ratings": { "a-uuid": 8 }
     }
-  ]
+  ],
+  "scale": 10
 }
 ```
 
@@ -113,6 +114,8 @@ Returning the whole library keeps the code simple. It would be wasteful with tho
 - Changes go through `LibraryStore.update()`, a transaction in Firestore, so two people rating at once
   do not overwrite each other. Its callback may run more than once.
 - The browser never reads Firestore itself, so production-mode security rules (deny all) are right.
+- Ratings are out of 10. Data saved when they were out of 5 has no `scale`, and `toTenStars()` doubles
+  it when read. The next save keeps it that way.
 - An entry is deleted when it is off the watchlist and has no ratings.
 - Each entry keeps a copy of the film, so listing films needs no call to TMDB.
 - `posterUrl` is saved only if it is a TMDB image address, so a request cannot make browsers load anything else.
@@ -187,17 +190,17 @@ The `apiKey` in `/api/config` identifies the project. It is not a password.
 
 The code is in `api/src/recommendations/recommend.ts`. Candidates are the watchlist, plus films no viewer has
 rated, from the library and from a catalogue. The catalogue is TMDB's popular films in genres the
-viewers rated 4 or more, or the sample films without a token. If TMDB fails, only the library is used.
+viewers rated 8 or more (ratings are out of 10), or the sample films without a token. If TMDB fails, only the library is used.
 
 1. **Guess each viewer's rating.** Their own rating if they gave one. Otherwise average two opinions,
    or use the one that exists:
    - **Genres:** for each of the film's genres, average their ratings in that genre, then average those results.
    - **Story** (only with Gemini): see below.
 
-   With nothing to go on, use 3.
-2. **Veto.** If any viewer's guess is 2 or lower, the film goes to "Not tonight".
-3. **Score** is the group average, plus 0.5 if on the watchlist, minus the share of viewers who
-   already rated it (0 to 1 point). Take off 1 more point, once, if any viewer averages 2 or lower
+   With nothing to go on, use 6.
+2. **Veto.** If any viewer's guess is 4 or lower, the film goes to "Not tonight".
+3. **Score** is the group average, plus 1 if on the watchlist, minus the share of viewers who
+   already rated it (0 to 2 points). Take off 2 more points, once, if any viewer averages 4 or lower
    in one of the genres of a film they have not rated.
 4. **Sort** by score, then title. Ten are returned, with 3 places kept for films not on the
    watchlist, so a long watchlist cannot hide new ones.
@@ -222,17 +225,17 @@ To compare, call the recommendations route with and without `&method=genres`.
 
 This example uses genres only.
 
-Sam rated Paddington 2 (Animation, Comedy, Family) 5 and Inception (Action, Science Fiction,
-Thriller) 5. Alex rated them 4 and 1.
+Sam rated Paddington 2 (Animation, Comedy, Family) 10 and Inception (Action, Science Fiction,
+Thriller) 10. Alex rated them 8 and 2.
 
 | Watchlist film | Sam | Alex | Result |
 |---|---|---|---|
-| Amélie (Comedy, Romance) | 5 | 4 | 5.0 |
-| Spirited Away (Animation, Family, Fantasy) | 5 | 4 | 5.0 |
-| Knives Out (Comedy, Mystery, Thriller) | 5 | (4 + 1) / 2 = 2.5 | 3.3 (penalty) |
-| Interstellar (Adventure, Drama, Science Fiction) | 5 | 1 | Vetoed |
+| Amélie (Comedy, Romance) | 10 | 8 | 10.0 |
+| Spirited Away (Animation, Family, Fantasy) | 10 | 8 | 10.0 |
+| Knives Out (Comedy, Mystery, Thriller) | 10 | (8 + 2) / 2 = 5 | 6.5 (penalty) |
+| Interstellar (Adventure, Drama, Science Fiction) | 10 | 2 | Vetoed |
 
-Results include the watchlist bonus. Genres nobody has rated (Romance, Mystery) are ignored, not counted as 3.
+Results include the watchlist bonus. Genres nobody has rated (Romance, Mystery) are ignored, not counted as 6.
 
 ### Known weaknesses
 
