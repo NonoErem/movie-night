@@ -28,6 +28,11 @@ uses relative URLs and the API needs no CORS setup.
 api/src/
   main.ts                    Loads .env, adds the /api prefix, starts the server
   app.module.ts              Registers controllers and providers
+  auth/
+    sign-in.settings.ts      Reads the sign-in settings
+    auth.guard.ts            Checks every request; @Public() opts a route out
+    token-verifier.ts        Asks firebase-admin whether a token is genuine
+    config.controller.ts     GET /api/config
   films/
     film.ts                  Film type
     films.controller.ts      GET /api/films
@@ -53,6 +58,7 @@ api/test/                    End-to-end tests
 web/src/app/
   app.ts, app.html           Header, navigation, member picker
   app.routes.ts              The three pages
+  auth/                      Sign-in, the token interceptor and the event stream that carries it
   films/                     Search page and Film type
   library/
     library.service.ts       Shared state and API calls
@@ -99,6 +105,7 @@ Returning the whole library keeps the code simple. It would be wasteful with tho
 
 | Method and path | Body or query | Returns |
 |---|---|---|
+| `GET /api/config` | | `{ firebase }`, `null` if sign-in is off. The only public route |
 | `GET /api/films` | `?q=title` | `{ source, films }` |
 | `GET /api/library` | | Library |
 | `POST /api/library/members` | `{ name }` | Library |
@@ -111,7 +118,21 @@ Returning the whole library keeps the code simple. It would be wasteful with tho
 | `PUT /api/vote/choices/:memberId` | `{ filmId }` | `{ vote }` |
 | `DELETE /api/vote` | | `{ vote: null }` |
 
-Errors: `400` invalid input, `404` unknown member or no vote running, `409` name taken or vote already over, `502` TMDB unavailable.
+Errors: `401` not signed in, `403` not on the family list, `400` invalid input, `404` unknown member or no vote running, `409` name taken or vote already over, `502` TMDB unavailable.
+
+## Sign-in
+
+It is on when `FIREBASE_API_KEY` is set. With `NODE_ENV=production` the API refuses to start without it.
+
+1. The web app asks `/api/config` and, if needed, signs in with Firebase (a Google popup).
+2. An interceptor adds the Firebase ID token to each call to `/api/`.
+3. `AuthGuard` verifies the token, then checks the verified email against `ALLOWED_EMAILS`.
+
+The browser's `EventSource` cannot send headers, so signed-in users get `TokenStream`, a small
+replacement built on `fetch`. The token is never put in a URL. A stream already open is not
+checked again until it reconnects.
+
+The `apiKey` in `/api/config` identifies the project. It is not a password.
 
 ## How suggestions are scored
 
@@ -258,14 +279,14 @@ limits, so review what it changed.
 
 - API imports end in `.js` (for example `'./film.js'`) although the files are `.ts`.
   ES modules require it.
-- Settings: `PORT` (default 3000), `TMDB_READ_TOKEN`, `GOOGLE_CLOUD_PROJECT`, `LIBRARY_FILE` (default `data/library.json`),
+- Settings: `PORT` (default 3000), `TMDB_READ_TOKEN`, `GOOGLE_CLOUD_PROJECT`, `FIREBASE_API_KEY`, `ALLOWED_EMAILS`, `LIBRARY_FILE` (default `data/library.json`),
   `EMBEDDINGS_FILE` (default `data/embeddings.json`).
   `.env` is read from the folder the API is started in.
 - If you change `PORT`, change `web/proxy.conf.json` too.
 
 ## Before putting it online
 
-- Add sign-in. Today anyone who reaches the API can read and change everything.
+- Set the sign-in settings, and add the site's address under Firebase's authorized domains.
 - Replace the JSON file: Cloud Run does not keep local files.
 - Limit how often the API can be called.
 - Route `/api` to the API in Firebase Hosting, since the dev proxy only exists locally.

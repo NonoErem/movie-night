@@ -1,6 +1,8 @@
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { Component, DestroyRef, computed, inject, signal } from '@angular/core';
 import { Observable } from 'rxjs';
+import { AuthService } from '../auth/auth.service';
+import { LiveStream } from '../auth/token-stream';
 import { Film } from '../films/film';
 import { LibraryService, Member } from '../library/library.service';
 
@@ -22,10 +24,11 @@ const SILENCE_MS = 12000;
 })
 export class VotePanel {
   private readonly http = inject(HttpClient);
+  private readonly auth = inject(AuthService);
   protected readonly library = inject(LibraryService);
   protected readonly vote = signal<Vote | null>(null);
   protected readonly error = signal('');
-  private events?: EventSource;
+  private events?: LiveStream;
   private retry?: ReturnType<typeof setTimeout>;
 
   /** The "I am" member, if they take part in this vote. */
@@ -46,7 +49,7 @@ export class VotePanel {
   }
 
   private listen(): void {
-    this.events = new EventSource('/api/vote/events');
+    this.events = this.auth.stream('/api/vote/events');
     this.events.onmessage = (event) => {
       this.watch();
       this.error.set('');

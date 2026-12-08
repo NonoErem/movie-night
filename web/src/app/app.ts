@@ -1,5 +1,6 @@
-import { Component, inject } from '@angular/core';
+import { Component, computed, effect, inject, untracked } from '@angular/core';
 import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
+import { AuthService } from './auth/auth.service';
 import { LibraryService } from './library/library.service';
 
 @Component({
@@ -10,9 +11,15 @@ import { LibraryService } from './library/library.service';
 })
 export class App {
   protected readonly library = inject(LibraryService);
+  protected readonly auth = inject(AuthService);
+  /** True once the pages may call the API. */
+  protected readonly ready = computed(() => ['off', 'signed-in'].includes(this.auth.state()));
 
   constructor() {
-    this.library.load();
+    this.auth.init();
+    effect(() => {
+      if (this.ready()) untracked(() => this.library.load());
+    });
   }
 
   protected add(event: Event, box: HTMLInputElement): void {

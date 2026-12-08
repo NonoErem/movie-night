@@ -121,6 +121,22 @@ When it works, reasons include "Closest film Sam rated: ...". Each film is sent 
 Only its title, year, genres and summary are sent, never names or ratings. Google charges a small
 amount for this, so keep a budget alert.
 
+## 8. Sign in with Google (optional on your computer)
+
+With this on, only the people you list can use the app.
+
+1. In the [Firebase console](https://console.firebase.google.com/), add Firebase to your Google Cloud project.
+2. Under **Authentication**, enable **Google** sign-in. In its **Settings**, check that `localhost`
+   is under **Authorized domains**, and add it if not.
+3. Under **Project settings**, register a web app and find the `apiKey` in its `firebaseConfig`.
+4. In `api/.env`, set `GOOGLE_CLOUD_PROJECT`, `FIREBASE_API_KEY` and `ALLOWED_EMAILS`
+   (the family's Google addresses, separated by commas).
+5. Restart the API and reload the page.
+
+To add or remove someone, edit `ALLOWED_EMAILS` and restart the API.
+With sign-in on, voting from a phone over Wi-Fi (section 5) also needs your computer's address
+under **Authorized domains**.
+
 ## Your data
 
 Everything is saved in `api/data/library.json` on this computer.
@@ -129,7 +145,8 @@ Everything is saved in `api/data/library.json` on this computer.
 - **Start over:** delete it.
 - **Rename or remove a person:** there is no button yet. Stop the API and edit the file.
 
-There is no sign-in, so anyone using the app can rate as anyone. Do not put it online as it is.
+Without sign-in (section 8), anyone who reaches the app can read and change everything. Even with it,
+family members can rate as one another.
 
 ## Problems
 
@@ -140,5 +157,7 @@ There is no sign-in, so anyone using the app can rate as anyone. Do not put it o
 | "The film database is not responding" | Check your internet connection and the TMDB token. |
 | Port 3000 or 4200 already in use | Stop the other program, or the earlier copy of the app. |
 | No "Closest film" reasons | Rate at least 3 films each, then look in terminal 1 for a line starting "Gemini is not available". |
+| "This account is not on the family list" | Add the address to `ALLOWED_EMAILS` and restart the API. |
+| `auth/unauthorized-domain` when signing in | Add `localhost` under **Authorized domains** (section 8). |
 | Only sample films appear | Check that the file is `api/.env`, then restart the API. |
 | A search with an empty box shows nothing | Normal with real data. Type a title. |

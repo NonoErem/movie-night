@@ -1,0 +1,73 @@
+import { Test } from '@nestjs/testing';
+import type { INestApplication } from '@nestjs/common';
+import request from 'supertest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { AppModule } from '../src/app.module.js';
+import { signInSettings } from '../src/auth/sign-in.settings.js';
+import { TokenVerifier } from '../src/auth/token-verifier.js';
+
+/** Stands in for Firebase: each fake token is a known account. */
+const accounts: Record<string, object> = {
+  family: { email: 'Sam@Example.com', email_verified: true },
+  stranger: { email: 'stranger@example.com', email_verified: true },
+  unverified: { email: 'sam@example.com', email_verified: false },
+};
+
+describe('Sign-in (e2e)', () => {
+  let app: INestApplication;
+  const get = (path: string, token?: string) => {
+    const call = request(app.getHttpServer()).get(path);
+    return token ? call.set('Authorization', `Bearer ${token}`) : call;
+  };
+
+  beforeAll(async () => {
+    vi.stubEnv('TMDB_READ_TOKEN', '');
+    vi.stubEnv('FIREBASE_API_KEY', 'public-key');
+    vi.stubEnv('GOOGLE_CLOUD_PROJECT', 'test-project');
+    vi.stubEnv('ALLOWED_EMAILS', ' sam@example.com ');
+    const moduleRef = await Test.createTestingModule({ imports: [AppModule] })
+      .overrideProvider(TokenVerifier)
+      .useValue({
+        verify: async (token: string) => {
+          if (!accounts[token]) throw new Error('bad token');
+          return accounts[token];
+        },
+      })
+      .compile();
+    app = moduleRef.createNestApplication();
+    app.setGlobalPrefix('api');
+    await app.init();
+  });
+
+  afterAll(async () => {
+    await app.close();
+    vi.unstubAllEnvs();
+  });
+
+  it('tells anyone how to sign in, without listing who may', async () => {
+    const res = await get('/api/config').expect(200);
+    expect(res.body).toEqual({
+      firebase: { apiKey: 'public-key', projectId: 'test-project', authDomain: 'test-project.firebaseapp.com' },
+    });
+  });
+
+  it('locks every other route, the live stream included', async () => {
+    for (const path of ['/api/library', '/api/films?q=', '/api/vote', '/api/vote/events', '/api/recommendations']) {
+      await get(path).expect(401);
+    }
+    await get('/api/library', 'forged').expect(401);
+    await request(app.getHttpServer()).post('/api/library/members').send({ name: 'Eve' }).expect(401);
+  });
+
+  it('lets only verified accounts on the list in', async () => {
+    await get('/api/films?q=', 'family').expect(200);
+    await get('/api/films?q=', 'stranger').expect(403);
+    await get('/api/films?q=', 'unverified').expect(403);
+  });
+
+  it('refuses to run open by mistake', () => {
+    expect(() => signInSettings({ NODE_ENV: 'production' })).toThrow('required in production');
+    expect(() => signInSettings({ FIREBASE_API_KEY: 'k', GOOGLE_CLOUD_PROJECT: 'p' })).toThrow('ALLOWED_EMAILS');
+    expect(signInSettings({})).toBeNull();
+  });
+});

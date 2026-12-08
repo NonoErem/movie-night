@@ -1,4 +1,8 @@
 import { Module } from '@nestjs/common';
+import { APP_GUARD } from '@nestjs/core';
+import { AuthGuard } from './auth/auth.guard.js';
+import { ConfigController } from './auth/config.controller.js';
+import { TokenVerifier } from './auth/token-verifier.js';
 import { EmbeddingsService } from './embeddings/embeddings.service.js';
 import { FilmsController } from './films/films.controller.js';
 import { FilmsService } from './films/films.service.js';
@@ -11,7 +15,7 @@ import { VoteController } from './vote/vote.controller.js';
 import { VoteService } from './vote/vote.service.js';
 
 @Module({
-  controllers: [FilmsController, LibraryController, RecommendationsController, VoteController],
-  providers: [EmbeddingsService, FilmsService, LibraryService, LibraryStore, RecommendationsService, VoteService],
+  controllers: [ConfigController, FilmsController, LibraryController, RecommendationsController, VoteController],
+  providers: [{ provide: APP_GUARD, useClass: AuthGuard }, TokenVerifier, EmbeddingsService, FilmsService, LibraryService, LibraryStore, RecommendationsService, VoteService],
 })
 export class AppModule {}
