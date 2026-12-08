@@ -5,6 +5,14 @@ Helps a family pick a film based on who is watching tonight. Built with Angular 
 - **[User guide](docs/user-guide.md):** install it and use it
 - **[Developer guide](docs/developer-guide.md):** how it works and how to change it
 
+<p>
+  <img src="docs/images/tonight.jpg" width="250" alt="Suggestions for the people watching tonight">
+  <img src="docs/images/our-films.jpg" width="250" alt="The shared watchlist, with star ratings">
+  <img src="docs/images/vote.jpg" width="250" alt="A live vote between suggested films">
+</p>
+
+Screenshots use made-up family members.
+
 ## Quick start
 
 You need Node 22.15 or newer. Use two terminals.
