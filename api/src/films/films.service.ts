@@ -9,7 +9,10 @@ interface TmdbMovie {
   release_date?: string;
   overview: string;
   genre_ids?: number[];
+  poster_path?: string | null;
 }
+
+export const POSTER_BASE = 'https://image.tmdb.org/t/p/w342';
 
 /** Lowercases and strips accents, so "amelie" finds "Amélie". */
 const normalize = (text: string) =>
@@ -62,6 +65,15 @@ export class FilmsService {
     return this.fetchTmdb(url, token);
   }
 
+  /** The poster of a saved film. Sample films are looked up by title and year. */
+  async posterFor(film: Film): Promise<string | undefined> {
+    const token = process.env.TMDB_READ_TOKEN;
+    if (!token) return undefined;
+    const matches = await this.searchTmdb(film.title, token);
+    const same = matches.find((m) => m.id === film.id) ?? matches.find((m) => m.year === film.year);
+    return same?.posterUrl;
+  }
+
   private searchTmdb(query: string, token: string): Promise<Film[]> {
     const url = new URL('https://api.themoviedb.org/3/search/movie');
     url.searchParams.set('query', query);
@@ -82,6 +94,7 @@ export class FilmsService {
       year: movie.release_date ? Number(movie.release_date.slice(0, 4)) : null,
       overview: movie.overview,
       genres: genreNames(movie.genre_ids ?? []),
+      ...(movie.poster_path && { posterUrl: POSTER_BASE + movie.poster_path }),
     }));
   }
 }

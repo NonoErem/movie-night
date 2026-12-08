@@ -97,6 +97,12 @@ Without a key, the app only knows 8 sample films.
 
 Keep the token private. Git already ignores `.env`.
 
+Real films come with posters. For films you saved before, run this once from the `api` folder:
+
+```powershell
+npm run posters
+```
+
 ## 7. Better suggestions with Gemini (optional)
 
 Gemini compares what films are about, so two thrillers are no longer treated as the same thing.

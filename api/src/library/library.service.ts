@@ -4,6 +4,8 @@ import type { Film } from '../films/film.js';
 import type { Library, LibraryEntry } from './library.js';
 import { LibraryStore } from './library.store.js';
 
+const POSTER = /^https:\/\/image\.tmdb\.org\/t\/p\/w342\/[\w-]+\.(jpg|png)$/;
+
 @Injectable()
 export class LibraryService {
   constructor(private readonly store: LibraryStore) {}
@@ -63,7 +65,9 @@ export class LibraryService {
       const entry = existing ?? { film: checked, onWatchlist: false, ratings: {} };
 
       change(entry, library);
-      entry.film = checked;
+      // A request without a poster does not remove the one already saved.
+      const { posterUrl } = entry.film;
+      entry.film = { ...(posterUrl && { posterUrl }), ...checked };
 
       // Keep only films somebody still cares about.
       const keep = entry.onWatchlist || Object.keys(entry.ratings).length > 0;
@@ -87,6 +91,15 @@ export class LibraryService {
     ) {
       throw new BadRequestException('Invalid film.');
     }
-    return { id: filmId, title: film.title, year: film.year ?? null, overview: film.overview, genres: film.genres };
+    // Only TMDB's own images, so a request cannot make browsers load anything else.
+    const poster = typeof film.posterUrl === 'string' && POSTER.test(film.posterUrl) ? film.posterUrl : undefined;
+    return {
+      id: filmId,
+      title: film.title,
+      year: film.year ?? null,
+      overview: film.overview,
+      genres: film.genres,
+      ...(poster && { posterUrl: poster }),
+    };
   }
 }

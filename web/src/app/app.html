@@ -19,10 +19,13 @@
           {{ member.name }}
         </button>
       }
-      <form (submit)="add($event, name)">
-        <input #name maxlength="30" aria-label="New family member" placeholder="Add a name" />
-        <button type="submit">Add</button>
-      </form>
+      <details class="add" [open]="!library.members().length">
+        <summary aria-label="Add a family member">+</summary>
+        <form (submit)="add($event, name)">
+          <input #name maxlength="30" aria-label="New family member" placeholder="Add a name" />
+          <button type="submit">Add</button>
+        </form>
+      </details>
     </div>
 
     @if (library.error()) {
@@ -38,8 +41,10 @@
       </footer>
     }
   } @else if (auth.state() === 'signed-out') {
-    <p>This app is for the family. Sign in to continue.</p>
-    <button type="button" (click)="auth.signIn()">Sign in with Google</button>
+    <div class="welcome">
+      <p>This app is for the family. Sign in to continue.</p>
+      <button type="button" class="primary" (click)="auth.signIn()">Sign in with Google</button>
+    </div>
   } @else if (!auth.error()) {
     <p>Loading…</p>
   }

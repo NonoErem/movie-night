@@ -1,9 +1,11 @@
 import { Component, computed, inject, input } from '@angular/core';
 import { Film } from '../films/film';
+import { Poster } from '../films/poster';
 import { LibraryService } from './library.service';
 
 @Component({
   selector: 'app-film-card',
+  imports: [Poster],
   templateUrl: './film-card.html',
   styleUrl: './film-card.scss',
 })

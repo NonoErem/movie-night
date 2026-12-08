@@ -2,6 +2,7 @@
   <section aria-live="polite">
     @if (vote.winner) {
       <h2>Tonight: {{ vote.winner.title }}</h2>
+      <app-poster class="winner" [film]="vote.winner" />
     } @else {
       <h2>Vote in progress</h2>
       <p>Waiting for {{ waitingFor().join(', ') }}</p>
@@ -12,10 +13,12 @@
           @for (film of vote.films; track film.id) {
             <button
               type="button"
+              class="choice"
               [attr.aria-pressed]="vote.choices[me.id] === film.id"
               (click)="choose(film.id)"
             >
-              {{ film.title }}
+              <app-poster [film]="film" />
+              <span>{{ film.title }}</span>
             </button>
           }
         </div>

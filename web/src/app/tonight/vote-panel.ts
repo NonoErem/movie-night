@@ -4,6 +4,7 @@ import { Observable } from 'rxjs';
 import { AuthService } from '../auth/auth.service';
 import { LiveStream } from '../auth/token-stream';
 import { Film } from '../films/film';
+import { Poster } from '../films/poster';
 import { LibraryService, Member } from '../library/library.service';
 
 export interface Vote {
@@ -19,6 +20,7 @@ const SILENCE_MS = 12000;
 /** The vote in progress, kept up to date by the API on every open screen. */
 @Component({
   selector: 'app-vote-panel',
+  imports: [Poster],
   templateUrl: './vote-panel.html',
   styleUrl: './vote-panel.scss',
 })

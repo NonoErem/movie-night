@@ -1,3 +1,14 @@
-section { border: 2px solid #1f2937; border-radius: 0.5rem; padding: 0 1rem 1rem; margin-top: 1rem; }
-.choices { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+section {
+  border: 2px solid var(--accent); border-radius: var(--radius);
+  background: var(--surface); padding: 0 1rem 1rem; margin-top: 1rem;
+}
+section > p { margin-bottom: 0.75rem; }
+.choices { display: grid; grid-template-columns: repeat(auto-fill, minmax(6.5rem, 1fr)); gap: 0.6rem; }
+.choice {
+  display: grid; gap: 0.35rem; align-content: start; padding: 0.35rem;
+  border: 2px solid transparent; border-radius: var(--radius);
+  background: var(--surface-raised); font-size: 0.85rem; line-height: 1.25;
+}
+.choice[aria-pressed='true'] { border-color: var(--accent); color: var(--accent); font-weight: 600; }
+.winner { width: min(100%, 12rem); margin: 0 auto 1rem; }
 .end { margin-top: 1rem; }

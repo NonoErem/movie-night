@@ -38,6 +38,20 @@ describe('Library API (e2e)', () => {
     await http().post('/api/library/members').send({}).expect(400);
   });
 
+  it('keeps TMDB posters, and no other address', async () => {
+    const url = 'https://image.tmdb.org/t/p/w342/abc123.jpg';
+    const other = { ...film, id: -2 };
+    const save = (extra: object) =>
+      http().put('/api/library/films/-2/watchlist').send({ film: { ...other, ...extra }, onWatchlist: true }).expect(200);
+    const stored = (body: { entries: { film: { id: number; posterUrl?: string } }[] }) =>
+      body.entries.find((e) => e.film.id === -2)!.film.posterUrl;
+
+    expect(stored((await save({ posterUrl: 'https://evil.example/x.jpg' })).body)).toBeUndefined();
+    expect(stored((await save({ posterUrl: url })).body)).toBe(url);
+    expect(stored((await save({})).body)).toBe(url);
+    await http().put('/api/library/films/-2/watchlist').send({ film: other, onWatchlist: false }).expect(200);
+  });
+
   it('stores ratings and the watchlist, then drops unused films', async () => {
     const rating = `/api/library/films/-1/ratings/${memberId}`;
     await http().put('/api/library/films/-1/watchlist').send({ film, onWatchlist: true }).expect(200);

@@ -20,7 +20,7 @@ import { LibraryService } from './library.service';
       }
     }
   `,
-  styles: 'app-film-card { display: block; border-bottom: 1px solid #ddd; padding: 0.75rem 0; }',
+  styles: 'app-film-card { margin-bottom: 0.75rem; }',
 })
 export class OurFilms {
   private readonly library = inject(LibraryService);

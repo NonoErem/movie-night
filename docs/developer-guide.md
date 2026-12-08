@@ -48,6 +48,7 @@ api/src/
     firestore-library.store.ts  Keeps it in Firestore
   storage/                   Chooses file or Firestore
   migrate.ts                 Copies local data to Firestore
+  posters.ts                 Adds posters to films saved without one
   embeddings/
     embeddings.service.ts    Gets film vectors from Gemini
     vector.store.ts          Saves them, in a file or Firestore
@@ -64,7 +65,7 @@ web/src/app/
   app.ts, app.html           Header, navigation, member picker
   app.routes.ts              The three pages
   auth/                      Sign-in, the token interceptor and the event stream that carries it
-  films/                     Search page and Film type
+  films/                     Search page, Film type and the poster component
   library/
     library.service.ts       Shared state and API calls
     film-card.*              A film with its watchlist button and stars
@@ -109,6 +110,7 @@ Returning the whole library keeps the code simple. It would be wasteful with tho
 - The browser never reads Firestore itself, so production-mode security rules (deny all) are right.
 - An entry is deleted when it is off the watchlist and has no ratings.
 - Each entry keeps a copy of the film, so listing films needs no call to TMDB.
+- `posterUrl` is saved only if it is a TMDB image address, so a request cannot make browsers load anything else.
 - Sample films have negative ids so they never clash with TMDB ids.
 
 ## API
@@ -226,9 +228,12 @@ not measured values.
 **Tune the scoring.** Edit `NEUTRAL`, `VETO`, `WATCHLIST_BONUS`, `DISLIKE_PENALTY`, `SEEN_PENALTY`, `MAX_SUGGESTIONS` or `NEW_PLACES` at the top of `recommend.ts`,
 then run `npm test`. Some tests expect exact scores, so update them on purpose.
 
+**Restyle the app.** The colours and corner radius are variables at the top of `web/src/styles.scss`.
+The design is dark and made for phones first: the navigation is a bar at the bottom.
+
 **Add a sample film.** Add a line to `sample-films.ts` with a new negative id.
 
-**Add a field to a film** (for example `posterUrl`):
+**Add a field to a film** (as was done for `posterUrl`):
 
 1. Add it to `api/src/films/film.ts` and `web/src/app/films/film.ts`. These two are kept in step by hand.
 2. Fill it in `films.service.ts` and `sample-films.ts`.
