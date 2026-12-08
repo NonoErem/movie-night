@@ -1,6 +1,6 @@
 import { getFirestore, type Firestore } from 'firebase-admin/firestore';
 import { firebaseApp } from '../storage/firebase.js';
-import type { Library } from './library.js';
+import { toTenStars, type Library } from './library.js';
 import { LibraryStore } from './library.store.js';
 
 const empty = (): Library => ({ members: [], entries: [] });
@@ -19,13 +19,13 @@ export class FirestoreLibraryStore extends LibraryStore {
   }
 
   async read(): Promise<Library> {
-    return ((await this.document.get()).data() as Library | undefined) ?? empty();
+    return toTenStars(((await this.document.get()).data() as Library | undefined) ?? empty());
   }
 
   update(change: (library: Library) => void): Promise<Library> {
     return this.db.runTransaction(async (transaction) => {
       const snapshot = await transaction.get(this.document);
-      const library = (snapshot.data() as Library | undefined) ?? empty();
+      const library = toTenStars((snapshot.data() as Library | undefined) ?? empty());
       change(library);
       transaction.set(this.document, library);
       return library;

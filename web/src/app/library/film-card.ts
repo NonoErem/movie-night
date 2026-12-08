@@ -14,7 +14,7 @@ import { LibraryService } from './library.service';
 export class FilmCard {
   readonly film = input.required<Film>();
   protected readonly library = inject(LibraryService);
-  protected readonly stars = [1, 2, 3, 4, 5];
+  protected readonly stars = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
   protected readonly i18n = inject(LanguageService);
   private readonly filmText = inject(FilmTextService);
   /** For display. Saving and rating still send film(), the English one. */

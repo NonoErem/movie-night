@@ -74,16 +74,16 @@ describe('VoteService ballot and picks', () => {
       entry(4, 'D'),
       entry(5, 'E'),
       entry(6, 'F'),
-      entry(7, 'Loved', { s: 5 }),
-      entry(8, 'Hated', { s: 1 }),
-      entry(9, 'Not on the watchlist', { s: 5 }, false),
+      entry(7, 'Loved', { s: 10 }),
+      entry(8, 'Hated', { s: 2 }),
+      entry(9, 'Not on the watchlist', { s: 10 }, false),
     );
-    // "Loved" scores 5 less 1 for being seen, which still beats the unrated films.
+    // "Loved" scores 10 plus 1, less 2 for being seen, which still beats the unrated films.
     expect(titles(await votes.start(['s']))).toEqual(['Loved', 'A', 'B', 'C', 'D']);
   });
 
   it('refuses to start when there is nothing to vote on, keeping the state', async () => {
-    const votes = createWith(entry(1, 'Hated', { s: 1 }));
+    const votes = createWith(entry(1, 'Hated', { s: 2 }));
     await expect(votes.start(['s'])).rejects.toThrow('nothing to vote on');
     expect(votes.current()).toEqual({ vote: null });
   });
