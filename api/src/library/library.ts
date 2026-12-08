@@ -15,4 +15,16 @@ export interface LibraryEntry {
 export interface Library {
   members: Member[];
   entries: LibraryEntry[];
+  /** Which member each signed-in email is. Never sent to browsers. */
+  owners?: Record<string, string>;
+}
+
+/** The library as one person's browser sees it. */
+export interface LibraryView {
+  members: Member[];
+  entries: LibraryEntry[];
+  /** With sign-in on: this account's member, or null until a name is chosen. */
+  me?: string | null;
+  /** With sign-in on: the members who belong to an account. */
+  claimed?: string[];
 }

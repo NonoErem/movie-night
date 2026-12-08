@@ -23,7 +23,11 @@
           }
         </div>
       } @else {
-        <p>To vote, choose your name next to "I am".</p>
+        @if (library.me() === undefined) {
+          <p>To vote, choose your name next to "I am".</p>
+        } @else {
+          <p>You are not one of the voters this time.</p>
+        }
       }
     }
 

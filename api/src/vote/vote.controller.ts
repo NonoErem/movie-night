@@ -1,5 +1,6 @@
-import { Body, Controller, Delete, Get, Param, Post, Put, Sse, type MessageEvent } from '@nestjs/common';
+import { Body, Controller, Delete, Get, Param, Post, Put, Req, Sse, type MessageEvent } from '@nestjs/common';
 import { interval, map, merge, type Observable } from 'rxjs';
+import { LibraryService } from '../library/library.service.js';
 import { VoteService, type VoteState } from './vote.service.js';
 
 /** How often an idle stream says it is still alive. */
@@ -7,7 +8,10 @@ const PING_MS = 5000;
 
 @Controller('vote')
 export class VoteController {
-  constructor(private readonly votes: VoteService) {}
+  constructor(
+    private readonly votes: VoteService,
+    private readonly library: LibraryService,
+  ) {}
 
   @Get()
   current(): VoteState {
@@ -24,12 +28,24 @@ export class VoteController {
   }
 
   @Post()
-  start(@Body() body?: { members?: unknown }): Promise<VoteState> {
-    return this.votes.start(body?.members);
+  async start(
+    @Req() { email }: { email?: string },
+    @Body() body?: { members?: unknown },
+  ): Promise<VoteState> {
+    if (!email) return this.votes.start(body?.members);
+    // Someone without an account cannot vote, so the vote must not wait for them.
+    const { owners = {} } = await this.library.get();
+    const withAccount = new Set(Object.values(owners));
+    return this.votes.start(body?.members, (id) => withAccount.has(id));
   }
 
   @Put('choices/:memberId')
-  choose(@Param('memberId') memberId: string, @Body() body?: { filmId?: unknown }): VoteState {
+  async choose(
+    @Req() { email }: { email?: string },
+    @Param('memberId') memberId: string,
+    @Body() body?: { filmId?: unknown },
+  ): Promise<VoteState> {
+    if (email) this.library.checkIdentity(await this.library.get(), memberId, email);
     return this.votes.choose(memberId, body?.filmId);
   }
 

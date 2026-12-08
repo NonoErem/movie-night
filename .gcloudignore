@@ -1,0 +1,12 @@
+# What is NOT uploaded to Google when deploying. Secrets and family data stay here.
+.git
+.gitignore
+.claude
+**/node_modules
+**/dist
+**/.angular
+**/coverage
+**/data
+**/.env
+**/.env.*
+docs

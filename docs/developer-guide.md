@@ -27,12 +27,16 @@ uses relative URLs and the API needs no CORS setup.
 ```text
 api/src/
   main.ts                    Loads .env, adds the /api prefix, starts the server
+  serve-web.ts               Serves the website from the API, when online
   app.module.ts              Registers controllers and providers
   auth/
     sign-in.settings.ts      Reads the sign-in settings
     auth.guard.ts            Checks every request; @Public() opts a route out
     token-verifier.ts        Asks firebase-admin whether a token is genuine
     config.controller.ts     GET /api/config
+    access.service.ts        Who may use the app, and joining
+    access.store.ts          Saves who joined, in a file or Firestore
+    join.controller.ts       POST /api/join
   films/
     film.ts                  Film type
     films.controller.ts      GET /api/films
@@ -118,6 +122,8 @@ Returning the whole library keeps the code simple. It would be wasteful with tho
 | Method and path | Body or query | Returns |
 |---|---|---|
 | `GET /api/config` | | `{ firebase }`, `null` if sign-in is off. The only public route |
+| `POST /api/library/me` | `{ memberId }` or `{ name }`, signed in | Library |
+| `POST /api/join` | `{ code }`, signed in | Nothing (204) |
 | `GET /api/films` | `?q=title` | `{ source, films }` |
 | `GET /api/library` | | Library |
 | `POST /api/library/members` | `{ name }` | Library |
@@ -130,7 +136,7 @@ Returning the whole library keeps the code simple. It would be wasteful with tho
 | `PUT /api/vote/choices/:memberId` | `{ filmId }` | `{ vote }` |
 | `DELETE /api/vote` | | `{ vote: null }` |
 
-Errors: `401` not signed in, `403` not on the family list, `400` invalid input, `404` unknown member or no vote running, `409` name taken or vote already over, `502` TMDB unavailable.
+Errors: `401` not signed in, `403` no access, `400` invalid input, `404` unknown member or no vote running, `409` name taken or vote already over, `502` TMDB unavailable.
 
 ## Sign-in
 
@@ -138,7 +144,17 @@ It is on when `FIREBASE_API_KEY` is set. With `NODE_ENV=production` the API refu
 
 1. The web app asks `/api/config` and, if needed, signs in with Firebase (a Google popup).
 2. An interceptor adds the Firebase ID token to each call to `/api/`.
-3. `AuthGuard` verifies the token, then checks the verified email against `ALLOWED_EMAILS`.
+3. `AuthGuard` verifies the token, then asks `AccessService` whether the verified email is in
+   `ALLOWED_EMAILS` or has joined.
+
+**One name per account.** The library holds `owners`, an email to member id map. `LibraryService.view()`
+removes it before anything is sent to a browser, replacing it with `me` and `claimed`. Ratings and votes
+are refused for any member but your own. Without sign-in, there are no accounts and the "I am" picker is used.
+
+**Invite link.** `#invite=<code>` is kept by `auth/invite.ts` (after `#`, so it never reaches server logs).
+After sign-in the app sends it to `POST /api/join`, the one route open to any verified account
+(`@SignedInOnly()`). `AccessStore` saves who joined, with a limit of 10 people in all (`MAX_PEOPLE` in
+`sign-in.settings.ts`).
 
 The browser's `EventSource` cannot send headers, so signed-in users get `TokenStream`, a small
 replacement built on `fetch`. The token is never put in a URL. A stream already open is not
@@ -292,14 +308,29 @@ limits, so review what it changed.
 
 - API imports end in `.js` (for example `'./film.js'`) although the files are `.ts`.
   ES modules require it.
-- Settings: `PORT` (default 3000), `TMDB_READ_TOKEN`, `GOOGLE_CLOUD_PROJECT`, `FIREBASE_API_KEY`, `ALLOWED_EMAILS`, `STORAGE`, `LIBRARY_FILE` (default `data/library.json`),
+- Settings: `PORT` (default 3000), `TMDB_READ_TOKEN`, `GOOGLE_CLOUD_PROJECT`, `FIREBASE_API_KEY`, `ALLOWED_EMAILS`, `INVITE_CODE`, `AUTH_DOMAIN`, `STORAGE`, `ACCESS_FILE`, `LIBRARY_FILE` (default `data/library.json`),
   `EMBEDDINGS_FILE` (default `data/embeddings.json`).
   `.env` is read from the folder the API is started in.
 - If you change `PORT`, change `web/proxy.conf.json` too.
 
-## Before putting it online
+## Online
 
-- Set the sign-in settings, and add the site's address under Firebase's authorized domains.
-- Set `STORAGE=firestore`: Cloud Run does not keep local files.
-- Limit how often the API can be called.
-- Route `/api` to the API in Firebase Hosting, since the dev proxy only exists locally.
+```mermaid
+flowchart LR
+  P[Phone] --> R[Cloud Run: website and API]
+  R --> F[(Firestore)]
+  R --> T[TMDB]
+  R --> G[Gemini]
+  S[Secret Manager: TMDB token] --> R
+```
+
+`Dockerfile` builds both apps into one image. With `WEB_DIR` set, the API also serves the website
+(`serve-web.ts`), so there is one address. With `AUTH_DOMAIN` set to that address, it also passes
+Firebase's sign-in pages through (`auth/auth-pages.ts`): phone browsers that separate storage per site
+otherwise lose the sign-in with "missing initial state". `deploy.ps1` has Cloud Build make the image and
+publishes it in `europe-west9`, running as its own service account with access to Firestore, Gemini and
+the one secret. `.gcloudignore` keeps `.env` and `data/` from being uploaded.
+
+- At most one instance, because the vote is held in memory. A restart cancels a running vote.
+- An open Tonight page keeps the instance busy through its live stream.
+- The address is public. Sign-in is what keeps strangers out; there is no limit on how often they can try.

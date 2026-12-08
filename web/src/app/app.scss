@@ -17,6 +17,7 @@ nav a.active { background: var(--surface-raised); color: var(--accent); font-wei
 
 .members, form { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; }
 .members input { width: 8rem; }
+h2 ~ p, h2 ~ .members { margin-bottom: 0.75rem; }
 .add summary {
   display: grid; place-items: center; width: 2.6rem; height: 2.6rem; border-radius: 50%;
   border: 1px dashed var(--muted); color: var(--muted); font-size: 1.3rem; cursor: pointer; list-style: none;

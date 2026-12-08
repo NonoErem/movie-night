@@ -22,6 +22,11 @@ export class App {
     });
   }
 
+  protected claimNew(event: Event, name: string): void {
+    event.preventDefault();
+    if (name.trim()) this.library.claim({ name });
+  }
+
   protected add(event: Event, box: HTMLInputElement): void {
     event.preventDefault();
     if (box.value.trim()) {

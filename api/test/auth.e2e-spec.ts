@@ -1,6 +1,9 @@
 import { Test } from '@nestjs/testing';
 import type { INestApplication } from '@nestjs/common';
 import request from 'supertest';
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { AppModule } from '../src/app.module.js';
 import { signInSettings } from '../src/auth/sign-in.settings.js';
@@ -15,7 +18,11 @@ const accounts: Record<string, object> = {
 };
 
 describe('Sign-in (e2e)', () => {
+  const folder = mkdtempSync(join(tmpdir(), 'movie-night-access-'));
+  const code = 'a-long-test-invite-code';
   let app: INestApplication;
+  const enter = (token: string, invite: unknown) =>
+    request(app.getHttpServer()).post('/api/join').set('Authorization', `Bearer ${token}`).send({ code: invite });
   const get = (path: string, token?: string) => {
     const call = request(app.getHttpServer()).get(path);
     return token ? call.set('Authorization', `Bearer ${token}`) : call;
@@ -26,6 +33,8 @@ describe('Sign-in (e2e)', () => {
     vi.stubEnv('FIREBASE_API_KEY', 'public-key');
     vi.stubEnv('GOOGLE_CLOUD_PROJECT', 'test-project');
     vi.stubEnv('ALLOWED_EMAILS', ' sam@example.com ');
+    vi.stubEnv('INVITE_CODE', code);
+    vi.stubEnv('ACCESS_FILE', join(folder, 'access.json'));
     const moduleRef = await Test.createTestingModule({ imports: [AppModule] })
       .overrideProvider(TokenVerifier)
       .useValue({
@@ -43,6 +52,7 @@ describe('Sign-in (e2e)', () => {
   afterAll(async () => {
     await app.close();
     vi.unstubAllEnvs();
+    rmSync(folder, { recursive: true, force: true });
   });
 
   it('tells anyone how to sign in, without listing who may', async () => {
@@ -66,7 +76,33 @@ describe('Sign-in (e2e)', () => {
     await get('/api/films?q=', 'unverified').expect(403);
   });
 
+  it('lets people join with the invite code, up to ten in all', async () => {
+    await enter('stranger', 'wrong-code-wrong-code').expect(403);
+    await enter('stranger', undefined).expect(403);
+    await request(app.getHttpServer()).post('/api/join').send({ code }).expect(401);
+    await enter('unverified', code).expect(403);
+    await get('/api/films?q=', 'stranger').expect(403);
+
+    await enter('stranger', code).expect(204);
+    await get('/api/films?q=', 'stranger').expect(200);
+
+    // One listed, one joined: eight places left.
+    for (let i = 1; i <= 8; i++) {
+      accounts[`guest${i}`] = { email: `guest${i}@example.com`, email_verified: true };
+      await enter(`guest${i}`, code).expect(204);
+    }
+    accounts.eleventh = { email: 'eleventh@example.com', email_verified: true };
+    const full = await enter('eleventh', code).expect(403);
+    expect(full.body.message).toContain('full');
+    // People already in are not turned away.
+    await enter('stranger', code).expect(204);
+    await enter('family', code).expect(204);
+  });
+
   it('refuses to run open by mistake', () => {
+    expect(() =>
+      signInSettings({ FIREBASE_API_KEY: 'k', GOOGLE_CLOUD_PROJECT: 'p', ALLOWED_EMAILS: 'a@b.c', INVITE_CODE: 'short' }),
+    ).toThrow('16 characters');
     expect(() => storageKind({ NODE_ENV: 'production' })).toThrow('firestore');
     expect(storageKind({})).toBe('file');
     expect(() => signInSettings({ NODE_ENV: 'production' })).toThrow('required in production');

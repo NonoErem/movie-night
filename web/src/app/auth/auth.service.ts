@@ -1,7 +1,9 @@
-import { HttpClient } from '@angular/common/http';
+import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { Injectable, inject, signal } from '@angular/core';
+import { firstValueFrom } from 'rxjs';
 import { FirebaseOptions, initializeApp } from 'firebase/app';
 import { Auth, GoogleAuthProvider, getAuth, onAuthStateChanged, signInWithPopup, signOut } from 'firebase/auth';
+import { forgetInvite, pendingInvite, rememberInvite } from './invite';
 import { LiveStream, TokenStream } from './token-stream';
 
 /** "off" means the API asks for no sign-in. */
@@ -17,6 +19,7 @@ export class AuthService {
 
   /** Asks the API whether sign-in is needed, then follows who is signed in. */
   init(): void {
+    rememberInvite();
     this.http.get<{ firebase: FirebaseOptions | null }>('/api/config').subscribe({
       next: ({ firebase }) => {
         if (!firebase) {
@@ -24,13 +27,27 @@ export class AuthService {
           return;
         }
         this.auth = getAuth(initializeApp(firebase));
-        onAuthStateChanged(this.auth, (user) => {
+        onAuthStateChanged(this.auth, async (user) => {
           this.email.set(user?.email ?? '');
+          if (user) await this.useInvite();
           this.state.set(user ? 'signed-in' : 'signed-out');
         });
       },
       error: () => this.error.set('Could not reach the API. Reload the page to try again.'),
     });
+  }
+
+  /** Joins with the code from an invite link, if the person came through one. */
+  private async useInvite(): Promise<void> {
+    const code = pendingInvite();
+    if (!code) return;
+    const headers = { Authorization: `Bearer ${await this.token()}` };
+    try {
+      await firstValueFrom(this.http.post('/api/join', { code }, { headers }));
+      forgetInvite();
+    } catch (response) {
+      this.error.set((response as HttpErrorResponse).error?.message ?? 'Could not use the invite link.');
+    }
   }
 
   async signIn(): Promise<void> {

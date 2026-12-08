@@ -1,7 +1,13 @@
-import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  ConflictException,
+  ForbiddenException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
 import type { Film } from '../films/film.js';
-import type { Library, LibraryEntry } from './library.js';
+import type { Library, LibraryEntry, LibraryView } from './library.js';
 import { LibraryStore } from './library.store.js';
 
 const POSTER = /^https:\/\/image\.tmdb\.org\/t\/p\/w342\/[\w-]+\.(jpg|png)$/;
@@ -14,17 +20,62 @@ export class LibraryService {
     return this.store.read();
   }
 
-  addMember(name: unknown): Promise<Library> {
+  /** What an account may see: no emails. Without sign-in there is no account. */
+  view({ members, entries, owners = {} }: Library, email?: string): LibraryView {
+    if (!email) return { members, entries };
+    return { members, entries, me: owners[email] ?? null, claimed: Object.values(owners) };
+  }
+
+  /** Throws unless this account is that member. Does nothing without sign-in. */
+  checkIdentity(library: Library, memberId: string, email?: string): void {
+    if (email && library.owners?.[email] !== memberId) {
+      throw new ForbiddenException('You can only rate and vote as yourself.');
+    }
+  }
+
+  addMember(name: unknown, email?: string): Promise<Library> {
+    if (email) {
+      throw new ForbiddenException('Each person chooses their own name when they sign in.');
+    }
+    const trimmed = this.checkName(name);
+    return this.store.update((library) => this.newMember(library, trimmed));
+  }
+
+  /** Ties an account to a name, for good: either a new one, or one nobody has taken. */
+  claim(email: string | undefined, memberId: unknown, name: unknown): Promise<Library> {
+    if (!email) throw new BadRequestException('Sign-in is off.');
+    const trimmed = memberId === undefined ? this.checkName(name) : '';
+    return this.store.update((library) => {
+      const owners = (library.owners ??= {});
+      if (owners[email]) throw new ConflictException('You already have a name.');
+      if (memberId === undefined) {
+        owners[email] = this.newMember(library, trimmed);
+        return;
+      }
+      const member = library.members.find((m) => m.id === memberId);
+      if (!member) throw new NotFoundException('Unknown family member.');
+      if (Object.values(owners).includes(member.id)) {
+        throw new ConflictException('That name is already taken.');
+      }
+      owners[email] = member.id;
+    });
+  }
+
+  private checkName(name: unknown): string {
     const trimmed = typeof name === 'string' ? name.trim() : '';
     if (!trimmed || trimmed.length > 30) {
       throw new BadRequestException('A name needs 1 to 30 characters.');
     }
-    return this.store.update((library) => {
-      if (library.members.some((m) => m.name.toLowerCase() === trimmed.toLowerCase())) {
-        throw new ConflictException('That name is already used.');
-      }
-      library.members.push({ id: randomUUID(), name: trimmed });
-    });
+    return trimmed;
+  }
+
+  private newMember(library: Library, name: string): string {
+    if (library.members.some((m) => m.name.toLowerCase() === name.toLowerCase())) {
+      throw new ConflictException('That name is already used.');
+    }
+    const id = randomUUID();
+    library.members.push({ id, name });
+    return id;
   }
 
   setWatchlist(filmId: number, film: unknown, onWatchlist: unknown): Promise<Library> {
@@ -37,12 +88,13 @@ export class LibraryService {
   }
 
   /** A null rating removes the member's stars. */
-  rate(filmId: number, memberId: string, film: unknown, stars: unknown): Promise<Library> {
+  rate(filmId: number, memberId: string, film: unknown, stars: unknown, email?: string): Promise<Library> {
     const valid = stars === null || (Number.isInteger(stars) && Number(stars) >= 1 && Number(stars) <= 5);
     if (!valid) {
       throw new BadRequestException('Stars must be a whole number from 1 to 5, or null.');
     }
     return this.updateEntry(filmId, film, (entry, library) => {
+      this.checkIdentity(library, memberId, email);
       if (!library.members.some((m) => m.id === memberId)) {
         throw new NotFoundException('Unknown family member.');
       }

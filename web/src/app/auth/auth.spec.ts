@@ -7,6 +7,7 @@ import { vi } from 'vitest';
 import { App } from '../app';
 import { authInterceptor } from './auth.interceptor';
 import { AuthService, AuthState } from './auth.service';
+import { forgetInvite, pendingInvite, rememberInvite } from './invite';
 import { TokenStream } from './token-stream';
 
 const fakeAuth = (state: AuthState) => ({
@@ -67,6 +68,34 @@ describe('App with sign-in', () => {
   });
 });
 
+describe('Choosing a name', () => {
+  const members = [{ id: 'a', name: 'Sam' }, { id: 'b', name: 'Alex' }];
+
+  it('asks a new account for a name, offering only those not taken', async () => {
+    const http = setUp(fakeAuth('signed-in'));
+    const fixture = TestBed.createComponent(App);
+    await fixture.whenStable();
+    const element: HTMLElement = fixture.nativeElement;
+    (await vi.waitFor(() => http.expectOne('/api/library'))).flush({ members, entries: [], me: null, claimed: ['b'] });
+    await fixture.whenStable();
+
+    expect(element.querySelector('nav')).toBeNull();
+    expect(element.textContent).toContain('I am Sam');
+    expect(element.textContent).not.toContain('I am Alex');
+
+    [...element.querySelectorAll('button')].find((b) => b.textContent!.trim() === 'I am Sam')!.click();
+    const claim = await vi.waitFor(() => http.expectOne('/api/library/me'));
+    expect(claim.request.body).toEqual({ memberId: 'a' });
+    claim.flush({ members, entries: [], me: 'a', claimed: ['a', 'b'] });
+    await fixture.whenStable();
+
+    expect(element.querySelector('nav')).not.toBeNull();
+    expect(element.textContent).toContain('Hello, Sam');
+    // No way to pretend to be someone else.
+    expect(element.textContent).not.toContain('I am:');
+  });
+});
+
 describe('TokenStream', () => {
   afterEach(() => vi.unstubAllGlobals());
 
@@ -90,5 +119,15 @@ describe('TokenStream', () => {
     await vi.waitFor(() => expect(ping).toHaveBeenCalledTimes(1));
     expect(messages).toEqual(['{"vote":null}']);
     expect(fetched.mock.calls[0][1].headers.Authorization).toBe('Bearer secret-token');
+  });
+});
+
+describe('Invite link', () => {
+  afterEach(() => forgetInvite());
+
+  it('keeps the code from the address until it is used', () => {
+    rememberInvite('#invite=abc123');
+    rememberInvite('');
+    expect(pendingInvite()).toBe('abc123');
   });
 });
