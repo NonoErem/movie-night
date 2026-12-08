@@ -1,5 +1,6 @@
 import { HttpErrorResponse, httpResource } from '@angular/common/http';
-import { Component, computed, signal } from '@angular/core';
+import { Component, computed, inject, signal } from '@angular/core';
+import { LanguageService } from '../i18n/language.service';
 import { FilmCard } from '../library/film-card';
 import { FilmSearchResult } from './film';
 
@@ -10,6 +11,7 @@ import { FilmSearchResult } from './film';
   styleUrl: './film-search.scss',
 })
 export class FilmSearch {
+  protected readonly i18n = inject(LanguageService);
   protected readonly query = signal('');
 
   /** Reloads whenever the query changes, cancelling the previous request. */
@@ -20,8 +22,8 @@ export class FilmSearch {
   /** The API answers 502 when it is running but the film database is not. */
   protected readonly errorMessage = computed(() =>
     (this.results.error() as HttpErrorResponse | undefined)?.status === 502
-      ? 'The film database is not responding. Click Search to try again.'
-      : 'Search failed. Check that the API is running.',
+      ? this.i18n.text().databaseDown
+      : this.i18n.text().searchFailed,
   );
 
   protected search(event: Event, value: string): void {

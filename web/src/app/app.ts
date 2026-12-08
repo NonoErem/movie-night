@@ -1,6 +1,7 @@
 import { Component, computed, effect, inject, untracked } from '@angular/core';
 import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { AuthService } from './auth/auth.service';
+import { LanguageService } from './i18n/language.service';
 import { LibraryService } from './library/library.service';
 
 @Component({
@@ -10,6 +11,7 @@ import { LibraryService } from './library/library.service';
   styleUrl: './app.scss',
 })
 export class App {
+  protected readonly i18n = inject(LanguageService);
   protected readonly library = inject(LibraryService);
   protected readonly auth = inject(AuthService);
   /** True once the pages may call the API. */

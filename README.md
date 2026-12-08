@@ -39,5 +39,6 @@ Then open http://localhost:4200.
 4. [x] Live voting
 5. [x] Better suggestions with Gemini embeddings
 6. [x] Google sign-in and Firestore, deployed on Cloud Run
+7. [x] English and French, including film titles and descriptions
 
 This product uses the TMDB API but is not endorsed or certified by TMDB.

@@ -1,6 +1,8 @@
 import { Component, computed, inject, input } from '@angular/core';
 import { Film } from '../films/film';
 import { Poster } from '../films/poster';
+import { FilmTextService } from '../i18n/film-text.service';
+import { LanguageService } from '../i18n/language.service';
 import { LibraryService } from './library.service';
 
 @Component({
@@ -13,6 +15,13 @@ export class FilmCard {
   readonly film = input.required<Film>();
   protected readonly library = inject(LibraryService);
   protected readonly stars = [1, 2, 3, 4, 5];
+  protected readonly i18n = inject(LanguageService);
+  private readonly filmText = inject(FilmTextService);
+  /** For display. Saving and rating still send film(), the English one. */
+  protected readonly shown = computed(() => this.filmText.film(this.film()));
+  protected readonly genres = computed(() =>
+    this.film().genres.map((genre) => this.i18n.text().genre(genre)).join(', '),
+  );
 
   private readonly entry = computed(() => this.library.entry(this.film().id));
   protected readonly onWatchlist = computed(() => this.entry()?.onWatchlist ?? false);

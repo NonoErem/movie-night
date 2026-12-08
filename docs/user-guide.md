@@ -26,6 +26,15 @@ Open http://localhost:4200. Keep both terminals running. Press `Ctrl+C` in each 
 
 You only need `npm install` the first time, or after the dependencies change.
 
+### Choose a language
+
+Click **EN** or **FR** at the top. The whole app changes, including film titles, descriptions and
+posters. Each device remembers its own choice, so people can use different languages in the same
+vote. A new device starts in French if its browser is set to French, otherwise in English.
+
+A film with no French text on TMDB stays in English, as do the sample films. This guide uses the
+English button names.
+
 ## 2. Add your family
 
 1. Type a name in **Add a name** (30 characters at most) and click **Add**.

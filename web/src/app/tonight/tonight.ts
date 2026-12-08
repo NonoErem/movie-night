@@ -1,13 +1,16 @@
 import { HttpClient, HttpErrorResponse, httpResource } from '@angular/common/http';
 import { Component, computed, inject, signal } from '@angular/core';
 import { Film } from '../films/film';
+import { FilmTextService } from '../i18n/film-text.service';
+import { LanguageService } from '../i18n/language.service';
+import { Reason } from '../i18n/messages';
 import { FilmCard } from '../library/film-card';
 import { LibraryService } from '../library/library.service';
 import { VotePanel } from './vote-panel';
 
 interface Recommendations {
-  suggestions: { film: Film; score: number; reasons: string[]; onWatchlist: boolean }[];
-  ruledOut: { film: Film; reason: string }[];
+  suggestions: { film: Film; score: number; reasons: Reason[]; onWatchlist: boolean }[];
+  ruledOut: { film: Film; reasons: Reason[] }[];
 }
 
 @Component({
@@ -18,6 +21,8 @@ interface Recommendations {
 })
 export class Tonight {
   protected readonly library = inject(LibraryService);
+  protected readonly i18n = inject(LanguageService);
+  protected readonly filmText = inject(FilmTextService);
   protected readonly watching = signal<ReadonlySet<string>>(new Set());
 
   private readonly ids = computed(() => [...this.watching()].sort().join(','));
@@ -39,6 +44,16 @@ export class Tonight {
       error: (response: HttpErrorResponse) =>
         this.voteError.set(response.error?.message ?? 'Could not reach the API.'),
     });
+  }
+
+  protected explain(reason: Reason): string {
+    const shown =
+      reason.key === 'closest' ? { ...reason, title: this.filmText.title(reason.filmId, reason.title) } : reason;
+    return this.i18n.text().reason(shown);
+  }
+
+  protected explainAll(reasons: Reason[]): string {
+    return reasons.map((reason) => this.explain(reason)).join('. ');
   }
 
   protected toggle(id: string): void {

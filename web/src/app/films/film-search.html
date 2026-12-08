@@ -1,28 +1,28 @@
 <section>
-  <h2>What are we watching tonight?</h2>
+  <h2>{{ i18n.text().searchHeading }}</h2>
 
   <form (submit)="search($event, box.value)">
-    <input #box type="search" aria-label="Film title" placeholder="Film title" />
-    <button type="submit">Search</button>
+    <input #box type="search" [attr.aria-label]="i18n.text().filmTitle" [placeholder]="i18n.text().filmTitle" />
+    <button type="submit">{{ i18n.text().search }}</button>
   </form>
 
   @if (results.error()) {
     <p role="alert">{{ errorMessage() }}</p>
   } @else if (results.isLoading()) {
-    <p>Searching…</p>
+    <p>{{ i18n.text().searching }}</p>
   } @else if (results.hasValue()) {
     <ul>
       @for (film of results.value().films; track film.id) {
         <li><app-film-card [film]="film" /></li>
       } @empty {
-        <li>{{ query() ? 'No films found.' : 'Type a title to start.' }}</li>
+        <li>{{ query() ? i18n.text().noFilms : i18n.text().typeATitle }}</li>
       }
     </ul>
 
     @if (results.value().source === 'sample') {
-      <footer>Showing sample films.</footer>
+      <footer>{{ i18n.text().sampleFilms }}</footer>
     } @else {
-      <footer>This product uses the TMDB API but is not endorsed or certified by TMDB.</footer>
+      <footer>{{ i18n.text().attribution }}</footer>
     }
   }
 </section>

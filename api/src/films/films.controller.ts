@@ -1,6 +1,9 @@
-import { Controller, Get, Query } from '@nestjs/common';
-import type { FilmSearchResult } from './film.js';
+import { BadRequestException, Controller, Get, Query } from '@nestjs/common';
+import { TRANSLATIONS, type FilmSearchResult, type FilmTranslation, type TranslationLanguage } from './film.js';
 import { FilmsService } from './films.service.js';
+
+/** Enough for a screenful, and a limit on what one request asks of TMDB. */
+const MAX_IDS = 40;
 
 @Controller('films')
 export class FilmsController {
@@ -10,5 +13,20 @@ export class FilmsController {
   search(@Query('q') q: unknown): Promise<FilmSearchResult> {
     // A repeated ?q= arrives as an array, so only accept plain text.
     return this.films.search(typeof q === 'string' ? q.slice(0, 100) : '');
+  }
+
+  /** GET /api/films/translations?lang=fr&ids=11,12 */
+  @Get('translations')
+  translations(
+    @Query('lang') lang: unknown,
+    @Query('ids') ids: unknown,
+  ): Promise<Record<number, FilmTranslation>> {
+    if (typeof lang !== 'string' || !Object.hasOwn(TRANSLATIONS, lang)) {
+      throw new BadRequestException('Unknown language.');
+    }
+    // Sample films have negative ids and no translation.
+    const wanted = (typeof ids === 'string' ? ids.split(',') : []).filter((id) => /^[1-9]\d{0,9}$/.test(id));
+    const unique = [...new Set(wanted.map(Number))].slice(0, MAX_IDS);
+    return this.films.translations(unique, lang as TranslationLanguage);
   }
 }
