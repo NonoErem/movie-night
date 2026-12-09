@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { EmbeddingsService } from '../embeddings/embeddings.service.js';
 import type { FilmsService } from '../films/films.service.js';
 import type { LibraryService } from '../library/library.service.js';
+import type { TasteService } from '../taste/taste.service.js';
 import { RecommendationsService } from '../recommendations/recommendations.service.js';
 import { VoteService, type VoteState } from './vote.service.js';
 
@@ -17,6 +18,7 @@ const serviceFor = (data: object) =>
       { get: () => data } as unknown as LibraryService,
       { discover: async () => [] } as unknown as FilmsService,
       { vectors: async () => new Map() } as unknown as EmbeddingsService,
+      { predict: async () => new Map() } as unknown as TasteService,
     ),
   );
 const create = () => serviceFor(library);
@@ -146,6 +148,7 @@ describe('VoteService with new films', () => {
         { get: () => ({ members: [sam], entries }) } as unknown as LibraryService,
         { discover: async () => [film(50, 'New one')] } as unknown as FilmsService,
         { vectors: async () => new Map() } as unknown as EmbeddingsService,
+        { predict: async () => new Map() } as unknown as TasteService,
       ),
     );
     const state = await votes.start(['s']);

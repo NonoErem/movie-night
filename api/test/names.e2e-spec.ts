@@ -47,6 +47,8 @@ describe('One name per account (e2e)', () => {
       .useValue({ verify: async (who: string) => ({ email: `${who}@example.com`, email_verified: true }) })
       .overrideProvider((await import('../src/embeddings/embeddings.service.js')).EmbeddingsService)
       .useValue({ vectors: async () => new Map() })
+      .overrideProvider((await import('../src/taste/taste.service.js')).TasteService)
+      .useValue({ predict: async () => new Map() })
       .compile();
     app = moduleRef.createNestApplication();
     app.setGlobalPrefix('api');
@@ -89,6 +91,19 @@ describe('One name per account (e2e)', () => {
     await rate('alex', 'kid').expect(403);
     const res = await rate('sam', 'old-sam').expect(200);
     expect(JSON.stringify(res.body)).not.toContain('example.com');
+  });
+
+  it('keeps a note private to the person who wrote it', async () => {
+    const write = (who: string, member: string) =>
+      as(who).put(`/api/library/films/-1/notes/${member}`, { film, note: 'Too scary for me.' });
+    await write('alex', 'old-sam').expect(403);
+
+    const mine = await write('sam', 'old-sam').expect(200);
+    expect(JSON.stringify(mine.body)).toContain('Too scary for me.');
+
+    const theirs = await as('alex').get('/api/library').expect(200);
+    expect(JSON.stringify(theirs.body)).not.toContain('Too scary for me.');
+    expect(JSON.stringify((await as('sam').get('/api/library').expect(200)).body)).toContain('Too scary for me.');
   });
 
   it('asks only people with an account to vote, each for themselves', async () => {

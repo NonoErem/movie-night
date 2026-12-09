@@ -1,6 +1,7 @@
 import type { Vectors } from '../embeddings/embeddings.service.js';
 import type { Film } from '../films/film.js';
 import type { Library, LibraryEntry, Member } from '../library/library.js';
+import type { Taste, Tastes, WhyLanguage } from '../taste/taste.js';
 
 /** A guess for someone with no ratings to go on. */
 const NEUTRAL = 4;
@@ -19,6 +20,8 @@ const NEW_PLACES = 3;
 const SEEN_PENALTY = 1.5;
 /** Gemini only gets a say once a viewer has rated this many films. */
 const MIN_RATED = 3;
+/** What a viewer's own notes say counts for this many of the other opinions. */
+const NOTE_WEIGHT = 2;
 /** How many of the viewer's closest films are compared. */
 const NEIGHBOURS = 3;
 /** The lower this is, the more the closest film outweighs the others. */
@@ -30,7 +33,8 @@ export type Reason =
   | { key: 'rated'; name: string; stars: number }
   | { key: 'likes' | 'dislikes' | 'lukewarm'; name: string; genre: string; stars: number }
   | { key: 'closest'; name: string; filmId: number; title: string; stars: number }
-  | { key: 'unknown'; names: string[] };
+  | { key: 'unknown'; names: string[] }
+  | { key: 'taste'; name: string; stars: number; why: Record<WhyLanguage, string> };
 
 export interface Suggestion {
   film: Film;
@@ -110,7 +114,7 @@ function byGenre(member: Member, film: Film, entries: LibraryEntry[]) {
  * Guesses what one member would think of a film: their own rating if they gave one,
  * otherwise the average of what its genres and its closest films suggest.
  */
-function guess(member: Member, entry: LibraryEntry, entries: LibraryEntry[], vectors: Vectors): Guess {
+function guess(member: Member, entry: LibraryEntry, entries: LibraryEntry[], vectors: Vectors, taste?: Taste): Guess {
   const own = entry.ratings[member.id];
   if (own) {
     return { member, stars: own, seen: true, reasons: [{ key: 'rated', name: member.name, stars: own }] };
@@ -118,9 +122,20 @@ function guess(member: Member, entry: LibraryEntry, entries: LibraryEntry[], vec
 
   const genre = byGenre(member, entry.film, entries);
   const story = closest(member, entry.film, entries, vectors);
-  const opinions = [genre?.stars, story?.stars].filter((stars) => stars !== undefined);
-  const stars = opinions.length ? average(opinions) : NEUTRAL;
+  const opinions: [number, number][] = [];
+  if (genre) opinions.push([genre.stars, 1]);
+  if (story) opinions.push([story.stars, 1]);
+  if (taste) opinions.push([taste.stars, NOTE_WEIGHT]);
+  const weights = opinions.reduce((sum, [, weight]) => sum + weight, 0);
+  // Someone who wrote that they would dislike this kind of film rules it out on their word.
+  const stars =
+    taste && taste.stars <= VETO
+      ? taste.stars
+      : weights
+        ? opinions.reduce((sum, [value, weight]) => sum + value * weight, 0) / weights
+        : NEUTRAL;
   const reasons: Reason[] = [];
+  if (taste) reasons.push({ key: 'taste', name: member.name, stars: taste.stars, why: taste.why });
   if (genre) reasons.push(genre.reason);
   if (story) {
     const { filmId, title, rating } = story;
@@ -163,13 +178,14 @@ export function recommend(
   viewers: Member[],
   catalogue: Film[] = [],
   vectors: Vectors = new Map(),
+  tastes: Tastes = new Map(),
 ): Recommendations {
   const suggestions: Suggestion[] = [];
   const ruledOut: Recommendations['ruledOut'] = [];
 
   for (const entry of candidates(library, viewers, catalogue)) {
     const { film, onWatchlist } = entry;
-    const guesses = viewers.map((member) => guess(member, entry, library.entries, vectors));
+    const guesses = viewers.map((member) => guess(member, entry, library.entries, vectors, tastes.get(film.id)?.get(member.id)));
     const unhappy = guesses.find((g) => g.stars <= VETO);
     if (unhappy) {
       // Only explain rejections of films somebody asked for.

@@ -7,7 +7,7 @@ import {
 } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
 import type { Film } from '../films/film.js';
-import { MAX_STARS, type Library, type LibraryEntry, type LibraryView } from './library.js';
+import { MAX_NOTE_LENGTH, MAX_STARS, type Library, type LibraryEntry, type LibraryView } from './library.js';
 import { LibraryStore } from './library.store.js';
 
 const POSTER = /^https:\/\/image\.tmdb\.org\/t\/p\/w342\/[\w-]+\.(jpg|png)$/;
@@ -23,7 +23,13 @@ export class LibraryService {
   /** What an account may see: no emails. Without sign-in there is no account. */
   view({ members, entries, owners = {} }: Library, email?: string): LibraryView {
     if (!email) return { members, entries };
-    return { members, entries, me: owners[email] ?? null, claimed: Object.values(owners) };
+    // Notes are private: each account gets its own and nobody else's.
+    const mine = owners[email];
+    const visible = entries.map(({ notes, ...entry }) => ({
+      ...entry,
+      ...(notes && mine && notes[mine] && { notes: { [mine]: notes[mine] } }),
+    }));
+    return { members, entries: visible, me: mine ?? null, claimed: Object.values(owners) };
   }
 
   /** Throws unless this account is that member. Does nothing without sign-in. */
@@ -106,6 +112,26 @@ export class LibraryService {
     });
   }
 
+  /** A null or empty note removes the member's note. */
+  setNote(filmId: number, memberId: string, film: unknown, note: unknown, email?: string): Promise<Library> {
+    const text = typeof note === 'string' ? note.trim() : note;
+    if (text !== null && (typeof text !== 'string' || text.length > MAX_NOTE_LENGTH)) {
+      throw new BadRequestException(`A note is text of at most ${MAX_NOTE_LENGTH} characters, or null.`);
+    }
+    return this.updateEntry(filmId, film, (entry, library) => {
+      this.checkIdentity(library, memberId, email);
+      if (!library.members.some((m) => m.id === memberId)) {
+        throw new NotFoundException('Unknown family member.');
+      }
+      if (text) {
+        (entry.notes ??= {})[memberId] = text;
+      } else if (entry.notes) {
+        delete entry.notes[memberId];
+        if (!Object.keys(entry.notes).length) delete entry.notes;
+      }
+    });
+  }
+
   private updateEntry(
     filmId: number,
     film: unknown,
@@ -122,7 +148,7 @@ export class LibraryService {
       entry.film = { ...(posterUrl && { posterUrl }), ...checked };
 
       // Keep only films somebody still cares about.
-      const keep = entry.onWatchlist || Object.keys(entry.ratings).length > 0;
+      const keep = entry.onWatchlist || Object.keys(entry.ratings).length > 0 || !!entry.notes;
       library.entries = library.entries.filter((e) => e !== entry);
       if (keep) {
         library.entries.push(entry);

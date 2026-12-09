@@ -49,7 +49,7 @@ export class Tonight {
   protected explain(reason: Reason): string {
     const shown =
       reason.key === 'closest' ? { ...reason, title: this.filmText.title(reason.filmId, reason.title) } : reason;
-    return this.i18n.text().reason(shown);
+    return this.i18n.text().reason(shown, this.i18n.language());
   }
 
   protected explainAll(reasons: Reason[]): string {

@@ -10,7 +10,11 @@ export interface LibraryEntry {
   onWatchlist: boolean;
   /** Stars from 1 to MAX_STARS, keyed by member id. */
   ratings: Record<string, number>;
+  /** Why each member liked or disliked it, keyed by member id. Only its author may read it. */
+  notes?: Record<string, string>;
 }
+
+export const MAX_NOTE_LENGTH = 300;
 
 export interface Library {
   members: Member[];

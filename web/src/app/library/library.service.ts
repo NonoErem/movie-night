@@ -12,6 +12,8 @@ export interface LibraryEntry {
   film: Film;
   onWatchlist: boolean;
   ratings: Record<string, number>;
+  /** Your own note, if you wrote one. Other people's are never sent. */
+  notes?: Record<string, string>;
 }
 
 export interface Library {
@@ -81,6 +83,14 @@ export class LibraryService {
     if (!member) return;
     const url = `/api/library/films/${film.id}/ratings/${member.id}`;
     this.apply(this.http.put<Library>(url, { film, stars }));
+  }
+
+  /** Why the current member liked or disliked a film. An empty note removes it. */
+  setNote(film: Film, note: string): void {
+    const member = this.currentMember();
+    if (!member) return;
+    const url = `/api/library/films/${film.id}/notes/${member.id}`;
+    this.apply(this.http.put<Library>(url, { film, note: note.trim() || null }));
   }
 
   private apply(request: Observable<Library>, then?: (library: Library) => void): void {

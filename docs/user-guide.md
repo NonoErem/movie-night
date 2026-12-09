@@ -49,6 +49,8 @@ Two people cannot have the same name.
 - Click **Add to watchlist** for films you want to watch. Click again to remove it.
 - Click a star to rate a film you have seen, from 1 to 7. Your score appears beside the stars, for example 5/7.
   Click your current rating to remove it.
+- After rating, click **Say why** to write a sentence or two on why you liked or disliked it. With Gemini on
+  (section 7), the app uses your notes to guess what you would think of other films. Only you can read your notes.
 
 Rate films you disliked too. That is how the app learns what to avoid.
 
@@ -136,6 +138,26 @@ gcloud auth application-default set-quota-project YOUR_PROJECT_ID
 When it works, reasons include "Closest film Sam rated: ...". Each film is sent to Google once.
 Only its title, year, genres and summary are sent, never names or ratings. Google charges a small
 amount for this, so keep a budget alert.
+
+### Notes about films
+
+Notes (section 3) go to Gemini too, but only when Gemini is on. When you pick who is watching tonight, the app
+sends those people's notes and star ratings, plus the films to judge, to Google Cloud. People appear as the
+letters A, B and C, not by name, and nobody's notes are sent unless they are watching. Don't write anything
+you wouldn't want Google Cloud to process.
+
+Gemini then guesses what each person would give each film from their own words, and the guess counts more than a
+genre or a story match. If it thinks someone would dislike a film (2 out of 7 or less), the film moves to
+**Not tonight**. Reasons read "From their notes, Sam would give about 2/7: ...", in English or French. Gemini
+only comments when the notes tell it something, so most films are unaffected.
+
+- The first Tonight list after a note changes takes about 5 to 10 seconds. After that the answers are kept
+  until the API restarts.
+- If Gemini cannot answer, the notes are simply left out and everything else works.
+- The model is `gemini-3.5-flash`. Google retires models after a while: when it stops answering, set `GEMINI_MODEL=`
+  in `api/.env` (and in `deploy.ps1` online) to a current one.
+- Some Google accounts get "Access requires an eligible paid billing account" for these newer models.
+  Upgrading a free-trial billing account to a paid one fixes it; your free credit stays.
 
 ## 8. Sign in with Google (optional on your computer)
 
@@ -238,6 +260,7 @@ family members can rate as one another.
 | `Cannot read properties of null (reading 'edgesOut')` | Run `npx -y npm@11 install` instead of `npm install`. |
 | "The film database is not responding" | Check your internet connection and the TMDB token. |
 | Port 3000 or 4200 already in use | Stop the other program, or the earlier copy of the app. |
+| Notes have no effect, and terminal 1 says "Gemini could not read the notes" | See the end of section 7: the model name or the billing account. |
 | No "Closest film" reasons | Rate at least 3 films each, then look in terminal 1 for a line starting "Gemini is not available". |
 | "This account does not have access" | Open the invite link, or add the address to `ALLOWED_EMAILS` and restart. |
 | "Movie Night is full" | Remove someone (section 8).  |

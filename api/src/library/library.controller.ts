@@ -37,6 +37,17 @@ export class LibraryController {
     return this.library.view(library, email);
   }
 
+  @Put('films/:filmId/notes/:memberId')
+  async note(
+    @Req() { email }: Asker,
+    @Param('filmId', ParseIntPipe) filmId: number,
+    @Param('memberId') memberId: string,
+    @Body() body?: { film?: unknown; note?: unknown },
+  ): Promise<LibraryView> {
+    const library = await this.library.setNote(filmId, memberId, body?.film, body?.note, email);
+    return this.library.view(library, email);
+  }
+
   @Put('films/:filmId/ratings/:memberId')
   async rate(
     @Req() { email }: Asker,
