@@ -29,7 +29,7 @@
           <button
             type="button"
             class="star"
-            [attr.aria-label]="i18n.text().outOfTen(star)"
+            [attr.aria-label]="i18n.text().outOf(star, max)"
             [attr.aria-pressed]="star === myRating()"
             (click)="rate(star)"
           >
@@ -38,7 +38,7 @@
         }
       </span>
       @if (myRating()) {
-        <output class="score">{{ myRating() }}/10</output>
+        <output class="score">{{ myRating() }}/{{ max }}</output>
       }
     </div>
   } @else {
@@ -48,7 +48,7 @@
   @if (allRatings().length) {
     <p class="muted">
       @for (rating of allRatings(); track rating.name) {
-        <span class="rating">{{ rating.name }} {{ rating.stars }}/10</span>
+        <span class="rating">{{ rating.name }} {{ rating.stars }}/{{ max }}</span>
       }
     </p>
   }

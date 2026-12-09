@@ -3,18 +3,20 @@ import type { Film } from '../films/film.js';
 import type { Library, LibraryEntry, Member } from '../library/library.js';
 
 /** A guess for someone with no ratings to go on. */
-const NEUTRAL = 6;
+const NEUTRAL = 4;
+/** At or above this, a genre or film counts as liked. */
+const LIKE = 5;
 /** A viewer expected to give this many stars or fewer rules the film out. */
-const VETO = 4;
+const VETO = 2;
 /** Taken off, once, when a viewer dislikes any genre of a film they have not rated. */
-const DISLIKE_PENALTY = 2;
+const DISLIKE_PENALTY = 1.5;
 /** Added to a film somebody put on the watchlist. */
-const WATCHLIST_BONUS = 1;
+const WATCHLIST_BONUS = 0.7;
 /** How many suggestions are returned, and how many places are kept for new films. */
 const MAX_SUGGESTIONS = 10;
 const NEW_PLACES = 3;
 /** Taken off the score when everyone watching has already rated the film. */
-const SEEN_PENALTY = 2;
+const SEEN_PENALTY = 1.5;
 /** Gemini only gets a say once a viewer has rated this many films. */
 const MIN_RATED = 3;
 /** How many of the viewer's closest films are compared. */
@@ -96,7 +98,7 @@ function byGenre(member: Member, film: Film, entries: LibraryEntry[]) {
   const main = dislikesGenre
     ? lowest
     : genres.reduce((a, b) => (Math.abs(b.stars - NEUTRAL) > Math.abs(a.stars - NEUTRAL) ? b : a));
-  const key = main.stars >= 8 ? 'likes' : main.stars <= VETO ? 'dislikes' : 'lukewarm';
+  const key = main.stars >= LIKE ? 'likes' : main.stars <= VETO ? 'dislikes' : 'lukewarm';
   return {
     stars: average(genres.map((g) => g.stars)),
     dislikesGenre,

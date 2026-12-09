@@ -1,7 +1,7 @@
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { SAMPLE_FILMS } from '../films/sample-films.js';
-import { toTenStars, type Library } from './library.js';
+import { rescaleRatings, type Library } from './library.js';
 import { LibraryStore } from './library.store.js';
 
 /** Keeps the library in a local JSON file. */
@@ -26,13 +26,13 @@ export class FileLibraryStore extends LibraryStore {
 
   private readFile(): Library {
     if (!existsSync(this.path)) {
-      return toTenStars({ members: [], entries: [] });
+      return rescaleRatings({ members: [], entries: [] });
     }
     const library = JSON.parse(readFileSync(this.path, 'utf8')) as Library;
     // Films saved before genres existed get them filled in.
     for (const { film } of library.entries) {
       film.genres ??= SAMPLE_FILMS.find((sample) => sample.id === film.id)?.genres ?? [];
     }
-    return toTenStars(library);
+    return rescaleRatings(library);
   }
 }

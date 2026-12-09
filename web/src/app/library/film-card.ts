@@ -4,6 +4,7 @@ import { Poster } from '../films/poster';
 import { FilmTextService } from '../i18n/film-text.service';
 import { LanguageService } from '../i18n/language.service';
 import { LibraryService } from './library.service';
+import { MAX_STARS } from './rating';
 
 @Component({
   selector: 'app-film-card',
@@ -14,7 +15,8 @@ import { LibraryService } from './library.service';
 export class FilmCard {
   readonly film = input.required<Film>();
   protected readonly library = inject(LibraryService);
-  protected readonly stars = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
+  protected readonly stars = Array.from({ length: MAX_STARS }, (_, i) => i + 1);
+  protected readonly max = MAX_STARS;
   protected readonly i18n = inject(LanguageService);
   private readonly filmText = inject(FilmTextService);
   /** For display. Saving and rating still send film(), the English one. */

@@ -3,6 +3,8 @@
  * so a missing or misspelt entry stops the build.
  */
 
+import { MAX_STARS } from '../library/rating';
+
 /** Why a film was ranked as it was, as the API sends it. */
 export type Reason =
   | { key: 'onWatchlist' | 'unrated' }
@@ -50,7 +52,7 @@ const EN = {
   onWatchlist: 'On watchlist ✓',
   addToWatchlist: 'Add to watchlist',
   yourRating: (title: string) => `Your rating for ${title}`,
-  outOfTen: (stars: number) => `${stars} out of 10`,
+  outOf: (stars: number, max: number) => `${stars} out of ${max}`,
   chooseToRate: 'Choose who you are to rate.',
   watchlist: 'Watchlist',
   nothingYet: 'Nothing yet. Add films from the search page.',
@@ -84,15 +86,15 @@ const EN = {
       case 'unrated':
         return 'Nobody watching has rated it yet';
       case 'rated':
-        return `${reason.name} rated it ${reason.stars}/10`;
+        return `${reason.name} rated it ${reason.stars}/${MAX_STARS}`;
       case 'likes':
-        return `${reason.name} likes ${reason.genre} (${reason.stars}/10 on average)`;
+        return `${reason.name} likes ${reason.genre} (${reason.stars}/${MAX_STARS} on average)`;
       case 'dislikes':
-        return `${reason.name} dislikes ${reason.genre} (${reason.stars}/10 on average)`;
+        return `${reason.name} dislikes ${reason.genre} (${reason.stars}/${MAX_STARS} on average)`;
       case 'lukewarm':
-        return `${reason.name} is lukewarm on ${reason.genre} (${reason.stars}/10 on average)`;
+        return `${reason.name} is lukewarm on ${reason.genre} (${reason.stars}/${MAX_STARS} on average)`;
       case 'closest':
-        return `Closest film ${reason.name} rated: ${reason.title} (${reason.stars}/10)`;
+        return `Closest film ${reason.name} rated: ${reason.title} (${reason.stars}/${MAX_STARS})`;
       case 'unknown':
         return `Not enough ratings yet to judge for ${reason.names.join(', ')}`;
     }
@@ -185,7 +187,7 @@ const FR: Messages = {
   onWatchlist: 'Dans la liste ✓',
   addToWatchlist: 'Ajouter à la liste',
   yourRating: (title) => `Votre note pour ${title}`,
-  outOfTen: (stars) => `${stars} sur 10`,
+  outOf: (stars, max) => `${stars} sur ${max}`,
   chooseToRate: 'Choisissez qui vous êtes pour noter.',
   watchlist: 'À voir',
   nothingYet: 'Rien pour l’instant. Ajoutez des films depuis la recherche.',
@@ -219,15 +221,15 @@ const FR: Messages = {
       case 'unrated':
         return 'Aucun des spectateurs ne l’a encore noté';
       case 'rated':
-        return `${reason.name} lui a donné ${number(reason.stars)}/10`;
+        return `${reason.name} lui a donné ${number(reason.stars)}/${MAX_STARS}`;
       case 'likes':
-        return `${reason.name} aime le genre ${FR.genre(reason.genre)} (${number(reason.stars)}/10 en moyenne)`;
+        return `${reason.name} aime le genre ${FR.genre(reason.genre)} (${number(reason.stars)}/${MAX_STARS} en moyenne)`;
       case 'dislikes':
-        return `${reason.name} n’aime pas le genre ${FR.genre(reason.genre)} (${number(reason.stars)}/10 en moyenne)`;
+        return `${reason.name} n’aime pas le genre ${FR.genre(reason.genre)} (${number(reason.stars)}/${MAX_STARS} en moyenne)`;
       case 'lukewarm':
-        return `Avis mitigé pour ${reason.name} sur le genre ${FR.genre(reason.genre)} (${number(reason.stars)}/10 en moyenne)`;
+        return `Avis mitigé pour ${reason.name} sur le genre ${FR.genre(reason.genre)} (${number(reason.stars)}/${MAX_STARS} en moyenne)`;
       case 'closest':
-        return `Film le plus proche noté par ${reason.name} : ${reason.title} (${number(reason.stars)}/10)`;
+        return `Film le plus proche noté par ${reason.name} : ${reason.title} (${number(reason.stars)}/${MAX_STARS})`;
       case 'unknown':
         return `Pas encore assez de notes pour juger : ${reason.names.join(', ')}`;
     }
