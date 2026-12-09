@@ -45,6 +45,35 @@
     <small class="muted">{{ i18n.text().chooseToRate }}</small>
   }
 
+  @if (library.currentMember() && (myRating() || myNote())) {
+    @if (editingNote()) {
+      <form class="note-form" (submit)="saveNote($event, note.value)">
+        <textarea
+          #note
+          rows="3"
+          [maxLength]="maxNote"
+          [attr.aria-label]="i18n.text().yourNote"
+          [placeholder]="i18n.text().notePlaceholder"
+          [value]="myNote()"
+        ></textarea>
+        <small class="muted">{{ i18n.text().noteHint }}</small>
+        <div class="note-actions">
+          <button type="submit" class="primary">{{ i18n.text().saveNote }}</button>
+          <button type="button" (click)="editingNote.set(false)">{{ i18n.text().cancel }}</button>
+        </div>
+      </form>
+    } @else {
+      <div class="note">
+        @if (myNote()) {
+          <p class="note-text">“{{ myNote() }}”</p>
+        }
+        <button type="button" class="link" (click)="editingNote.set(true)">
+          {{ myNote() ? i18n.text().editNote : i18n.text().addNote }}
+        </button>
+      </div>
+    }
+  }
+
   @if (allRatings().length) {
     <p class="muted">
       @for (rating of allRatings(); track rating.name) {

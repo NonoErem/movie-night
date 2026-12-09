@@ -1,10 +1,10 @@
-import { Component, computed, inject, input } from '@angular/core';
+import { Component, computed, inject, input, signal } from '@angular/core';
 import { Film } from '../films/film';
 import { Poster } from '../films/poster';
 import { FilmTextService } from '../i18n/film-text.service';
 import { LanguageService } from '../i18n/language.service';
 import { LibraryService } from './library.service';
-import { MAX_STARS } from './rating';
+import { MAX_NOTE_LENGTH, MAX_STARS } from './rating';
 
 @Component({
   selector: 'app-film-card',
@@ -38,7 +38,20 @@ export class FilmCard {
       .filter((r) => r.stars),
   );
 
+  protected readonly myNote = computed(() => {
+    const member = this.library.currentMember();
+    return (member && this.entry()?.notes?.[member.id]) || '';
+  });
+  protected readonly editingNote = signal(false);
+  protected readonly maxNote = MAX_NOTE_LENGTH;
+
   /** Clicking your current rating again removes it. */
+  protected saveNote(event: Event, text: string): void {
+    event.preventDefault();
+    this.library.setNote(this.film(), text);
+    this.editingNote.set(false);
+  }
+
   protected rate(stars: number): void {
     this.library.rate(this.film(), stars === this.myRating() ? null : stars);
   }

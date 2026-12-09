@@ -52,6 +52,22 @@ describe('Library API (e2e)', () => {
     await http().put('/api/library/films/-2/watchlist').send({ film: other, onWatchlist: false }).expect(200);
   });
 
+  it('stores a note, replaces it, and drops the film once nothing is left', async () => {
+    const note = `/api/library/films/-3/notes/${memberId}`;
+    const other = { ...film, id: -3 };
+
+    const saved = await http().put(note).send({ film: other, note: '  Warm and funny.  ' }).expect(200);
+    expect(saved.body.entries.find((e: { film: { id: number } }) => e.film.id === -3).notes).toEqual({
+      [memberId]: 'Warm and funny.',
+    });
+    await http().put(note).send({ film: other, note: 'x'.repeat(301) }).expect(400);
+    await http().put(note).send({ film: other, note: 5 }).expect(400);
+    await http().put(`/api/library/films/-3/notes/nobody`).send({ film: other, note: 'Hi' }).expect(404);
+
+    const cleared = await http().put(note).send({ film: other, note: '' }).expect(200);
+    expect(cleared.body.entries.some((e: { film: { id: number } }) => e.film.id === -3)).toBe(false);
+  });
+
   it('stores ratings and the watchlist, then drops unused films', async () => {
     const rating = `/api/library/films/-1/ratings/${memberId}`;
     await http().put('/api/library/films/-1/watchlist').send({ film, onWatchlist: true }).expect(200);

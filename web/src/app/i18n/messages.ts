@@ -5,13 +5,17 @@
 
 import { MAX_STARS } from '../library/rating';
 
+/** The languages of the app. */
+export type Language = 'en' | 'fr';
+
 /** Why a film was ranked as it was, as the API sends it. */
 export type Reason =
   | { key: 'onWatchlist' | 'unrated' }
   | { key: 'rated'; name: string; stars: number }
   | { key: 'likes' | 'dislikes' | 'lukewarm'; name: string; genre: string; stars: number }
   | { key: 'closest'; name: string; filmId: number; title: string; stars: number }
-  | { key: 'unknown'; names: string[] };
+  | { key: 'unknown'; names: string[] }
+  | { key: 'taste'; name: string; stars: number; why: Record<Language, string> };
 
 const EN = {
   language: 'Language',
@@ -54,6 +58,13 @@ const EN = {
   yourRating: (title: string) => `Your rating for ${title}`,
   outOf: (stars: number, max: number) => `${stars} out of ${max}`,
   chooseToRate: 'Choose who you are to rate.',
+  addNote: 'Say why',
+  editNote: 'Edit note',
+  yourNote: 'Your note',
+  notePlaceholder: 'Why did you like or dislike it?',
+  noteHint: 'Gemini reads this to pick films for you. Only you can read it.',
+  saveNote: 'Save',
+  cancel: 'Cancel',
   watchlist: 'Watchlist',
   nothingYet: 'Nothing yet. Add films from the search page.',
   rated: 'Rated',
@@ -79,7 +90,7 @@ const EN = {
   cancelVote: 'Cancel vote',
 
   genre: (name: string) => name,
-  reason: (reason: Reason): string => {
+  reason: (reason: Reason, language: Language): string => {
     switch (reason.key) {
       case 'onWatchlist':
         return 'On your watchlist';
@@ -97,6 +108,8 @@ const EN = {
         return `Closest film ${reason.name} rated: ${reason.title} (${reason.stars}/${MAX_STARS})`;
       case 'unknown':
         return `Not enough ratings yet to judge for ${reason.names.join(', ')}`;
+      case 'taste':
+        return `From their notes, ${reason.name} would give about ${reason.stars}/${MAX_STARS}: ${reason.why[language]}`;
     }
   },
   /** The API writes its errors in English, so English shows them as they are. */
@@ -189,6 +202,13 @@ const FR: Messages = {
   yourRating: (title) => `Votre note pour ${title}`,
   outOf: (stars, max) => `${stars} sur ${max}`,
   chooseToRate: 'Choisissez qui vous êtes pour noter.',
+  addNote: 'Dire pourquoi',
+  editNote: 'Modifier la note',
+  yourNote: 'Votre note',
+  notePlaceholder: 'Pourquoi avez-vous aimé ou non ?',
+  noteHint: 'Gemini la lit pour choisir des films pour vous. Vous seul pouvez la lire.',
+  saveNote: 'Enregistrer',
+  cancel: 'Annuler',
   watchlist: 'À voir',
   nothingYet: 'Rien pour l’instant. Ajoutez des films depuis la recherche.',
   rated: 'Notés',
@@ -214,7 +234,7 @@ const FR: Messages = {
   cancelVote: 'Annuler le vote',
 
   genre: (name) => FR_GENRES[name] ?? name,
-  reason: (reason) => {
+  reason: (reason, language) => {
     switch (reason.key) {
       case 'onWatchlist':
         return 'Dans votre liste';
@@ -232,6 +252,8 @@ const FR: Messages = {
         return `Film le plus proche noté par ${reason.name} : ${reason.title} (${number(reason.stars)}/${MAX_STARS})`;
       case 'unknown':
         return `Pas encore assez de notes pour juger : ${reason.names.join(', ')}`;
+      case 'taste':
+        return `Selon ses notes, ${reason.name} donnerait environ ${reason.stars}/${MAX_STARS} : ${reason.why[language]}`;
     }
   },
   error: (message) => {
@@ -245,6 +267,4 @@ const FR: Messages = {
   },
 };
 
-export const MESSAGES = { en: EN, fr: FR };
-
-export type Language = keyof typeof MESSAGES;
+export const MESSAGES: Record<Language, Messages> = { en: EN, fr: FR };

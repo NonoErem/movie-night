@@ -102,6 +102,40 @@ describe('recommend with a disliked genre', () => {
   });
 });
 
+describe('recommend with notes', () => {
+  const why = { en: 'Likes calm films.', fr: 'Aime les films calmes.' };
+  const tastesFor = (film: { id: number }, stars: number) =>
+    new Map([[film.id, new Map([['s', { stars, why }]])]]);
+
+  it('counts what Gemini read in the notes, and says so', () => {
+    const wanted = entry('Calm drama', ['Drama']);
+    const [plain] = recommend(library(wanted), [sam]).suggestions;
+    const [liked] = recommend(library(wanted), [sam], [], new Map(), tastesFor(wanted.film, 7)).suggestions;
+
+    expect(liked.score).toBeGreaterThan(plain.score);
+    expect(liked.reasons).toContainEqual({ key: 'taste', name: 'Sam', stars: 7, why });
+  });
+
+  it('rules out a film the notes say the viewer would dislike', () => {
+    const wanted = entry('Gory drama', ['Drama']);
+    const lovesDrama = entry('Old drama', ['Drama'], { s: 7 }, false);
+
+    const result = recommend(library(lovesDrama, wanted), [sam], [], new Map(), tastesFor(wanted.film, 1));
+
+    expect(result.suggestions).toEqual([]);
+    expect(result.ruledOut[0].reasons).toContainEqual(expect.objectContaining({ key: 'taste', stars: 1 }));
+  });
+
+  it('lets a rating a viewer gave themselves win over a guess from notes', () => {
+    const seen = entry('Seen', ['Drama'], { s: 7 });
+
+    const [suggestion] = recommend(library(seen), [sam], [], new Map(), tastesFor(seen.film, 1)).suggestions;
+
+    expect(suggestion.reasons).toContainEqual({ key: 'rated', name: 'Sam', stars: 7 });
+    expect(suggestion.reasons.some((reason) => reason.key === 'taste')).toBe(false);
+  });
+});
+
 describe('recommend with Gemini vectors', () => {
   const heist = entry('Heist', ['Thriller'], { s: 7 }, false);
   const puzzle = entry('Puzzle', ['Thriller'], { s: 7 }, false);

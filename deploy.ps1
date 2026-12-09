@@ -70,6 +70,7 @@ try {
       FIREBASE_API_KEY = $settings.FIREBASE_API_KEY
       ALLOWED_EMAILS = $settings.ALLOWED_EMAILS
       INVITE_CODE = $settings.INVITE_CODE
+      GEMINI_MODEL = $settings.GEMINI_MODEL
       AUTH_DOMAIN = $authDomain
     }.GetEnumerator()) { "$($pair.Key): '$($pair.Value)'" }
   [IO.File]::WriteAllLines($variables.FullName, [string[]]$yaml)

@@ -40,5 +40,6 @@ Then open http://localhost:4200.
 5. [x] Better suggestions with Gemini embeddings
 6. [x] Google sign-in and Firestore, deployed on Cloud Run
 7. [x] English and French, including film titles and descriptions
+8. [x] Notes on why you liked a film, read by Gemini
 
 This product uses the TMDB API but is not endorsed or certified by TMDB.

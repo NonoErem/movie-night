@@ -56,6 +56,9 @@ api/src/
   embeddings/
     embeddings.service.ts    Gets film vectors from Gemini
     vector.store.ts          Saves them, in a file or Firestore
+  taste/
+    taste.ts                 Taste types
+    taste.service.ts         Asks Gemini what notes say about films still to choose
   recommendations/
     recommend.ts             Scoring (pure function, no framework)
     recommendations.service.ts  Gathers the library and new films, then scores them
@@ -102,7 +105,8 @@ Returning the whole library keeps the code simple. It would be wasteful with tho
     {
       "film": { "id": -1, "title": "Spirited Away", "year": 2001, "overview": "...", "genres": ["Animation"] },
       "onWatchlist": true,
-      "ratings": { "a-uuid": 6 }
+      "ratings": { "a-uuid": 6 },
+      "notes": { "a-uuid": "Warm and funny." }
     }
   ],
   "scale": 7
@@ -117,7 +121,9 @@ Returning the whole library keeps the code simple. It would be wasteful with tho
 - Ratings are out of 7 (`MAX_STARS` in `library.ts` and `rating.ts`; change both). The library records its
   `scale`, and `rescaleRatings()` converts older ratings (out of 5 when `scale` is missing) when it reads them.
   The next save keeps it that way. Changing the number later works the same, though converting loses a little.
-- An entry is deleted when it is off the watchlist and has no ratings.
+- An entry is deleted when it is off the watchlist and has no ratings or notes.
+- Notes are private: `LibraryService.view()` gives each signed-in account only its own. Without sign-in, there is no
+  account to hide them from, so everyone sees all (the screen still shows only yours).
 - Each entry keeps a copy of the film, so listing films needs no call to TMDB.
 - `posterUrl` is saved only if it is a TMDB image address, so a request cannot make browsers load anything else.
 - Sample films have negative ids so they never clash with TMDB ids.
@@ -135,6 +141,7 @@ Returning the whole library keeps the code simple. It would be wasteful with tho
 | `POST /api/library/members` | `{ name }` | Library |
 | `PUT /api/library/films/:filmId/watchlist` | `{ film, onWatchlist }` | Library |
 | `PUT /api/library/films/:filmId/ratings/:memberId` | `{ film, stars }`, `null` removes | Library |
+| `PUT /api/library/films/:filmId/notes/:memberId` | `{ film, note }`, `null` or empty removes | Library |
 | `GET /api/recommendations` | `?members=id1,id2`, optional `&method=genres` | `{ suggestions, ruledOut }` |
 | `GET /api/vote` | | `{ vote }`, `null` if none |
 | `GET /api/vote/events` | | Stream of `{ vote }` |
@@ -221,6 +228,27 @@ someone loved can rescue a film from a disliked genre. If Google fails, genres a
 API logs a warning.
 
 To compare, call the recommendations route with and without `&method=genres`.
+
+### Reading notes with Gemini
+
+`TasteService` (`api/src/taste/`) uses a generative model, not embeddings, because notes are about taste and often
+negative ("too gory"), which similar-text matching cannot read.
+
+1. It runs for the viewers who wrote a note (ratings and notes of the people watching, nobody else's), for films
+   they have not rated: the watchlist first, then the catalogue, 30 at most.
+2. One request to `gemini-3.5-flash` (`GEMINI_MODEL`) on the `global` location returns JSON, shaped by a schema:
+   per viewer and film, a rating from 1 to 7 and a reason in English and French. Viewers are sent as A, B, C.
+3. Answers are checked (known film, whole number in range) and kept in memory, keyed by a hash of the viewer's notes
+   and the film. Changing a note asks again; "nothing useful" is remembered too.
+4. In `recommend.ts` the guess counts twice as much as the genre or story opinion (`NOTE_WEIGHT`), and a guess of 2
+   or less vetoes the film on the viewer's word. A rating the viewer gave themselves still wins.
+5. It never throws: on any failure the notes are ignored and the log says why. `&method=genres` skips it too.
+
+Both reasons are sent (`why: { en, fr }`) so the vote and the list agree, whatever language each person uses.
+To add a language, add it to `WHY_LANGUAGES` and the prompt.
+
+What it cannot do: notes are only judged against films in the library and the popular films fetched that night,
+Gemini may skip films it cannot tell about, and the answer takes a few seconds the first time.
 
 ### Worked example
 

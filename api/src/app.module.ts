@@ -13,11 +13,12 @@ import { LibraryService } from './library/library.service.js';
 import { storageProviders } from './storage/storage.providers.js';
 import { RecommendationsController } from './recommendations/recommendations.controller.js';
 import { RecommendationsService } from './recommendations/recommendations.service.js';
+import { TasteService } from './taste/taste.service.js';
 import { VoteController } from './vote/vote.controller.js';
 import { VoteService } from './vote/vote.service.js';
 
 @Module({
   controllers: [JoinController, ConfigController, FilmsController, LibraryController, RecommendationsController, VoteController],
-  providers: [{ provide: APP_GUARD, useClass: AuthGuard }, TokenVerifier, AccessService, EmbeddingsService, FilmsService, LibraryService, ...storageProviders, RecommendationsService, VoteService],
+  providers: [{ provide: APP_GUARD, useClass: AuthGuard }, TokenVerifier, AccessService, EmbeddingsService, FilmsService, LibraryService, ...storageProviders, RecommendationsService, TasteService, VoteService],
 })
 export class AppModule {}

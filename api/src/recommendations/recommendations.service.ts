@@ -3,6 +3,7 @@ import { EmbeddingsService } from '../embeddings/embeddings.service.js';
 import { FilmsService } from '../films/films.service.js';
 import type { Library, Member } from '../library/library.js';
 import { LibraryService } from '../library/library.service.js';
+import { TasteService } from '../taste/taste.service.js';
 import { recommend, type Recommendations } from './recommend.js';
 
 /** Genres the viewers have rated 5 or more (out of 7). */
@@ -17,6 +18,7 @@ export class RecommendationsService {
     private readonly library: LibraryService,
     private readonly films: FilmsService,
     private readonly embeddings: EmbeddingsService,
+    private readonly taste: TasteService,
   ) {}
 
   /** `method` set to "genres" leaves Gemini out, to compare the two. */
@@ -33,6 +35,10 @@ export class RecommendationsService {
     const films = [...library.entries.map((e) => e.film), ...catalogue];
     const unique = [...new Map(films.map((film) => [film.id, film])).values()];
     const vectors = method === 'genres' ? undefined : await this.embeddings.vectors(unique);
-    return { viewers, ...recommend(library, viewers, catalogue, vectors) };
+    // The watchlist is judged first, because only the first films are sent.
+    const onWatchlist = new Set(library.entries.filter((e) => e.onWatchlist).map((e) => e.film.id));
+    const toJudge = [...unique.filter((f) => onWatchlist.has(f.id)), ...unique.filter((f) => !onWatchlist.has(f.id))];
+    const tastes = method === 'genres' ? undefined : await this.taste.predict(library, viewers, toJudge);
+    return { viewers, ...recommend(library, viewers, catalogue, vectors, tastes) };
   }
 }
