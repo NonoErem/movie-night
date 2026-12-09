@@ -16,9 +16,19 @@ export interface LibraryEntry {
 
 export const MAX_NOTE_LENGTH = 300;
 
+/** A set of people who know each other. Only a filter: the films and ratings stay shared. */
+export interface Group {
+  id: string;
+  name: string;
+  memberIds: string[];
+}
+
+export const MAX_GROUPS = 20;
+
 export interface Library {
   members: Member[];
   entries: LibraryEntry[];
+  groups?: Group[];
   /** Which member each signed-in email is. Never sent to browsers. */
   owners?: Record<string, string>;
   /** What the saved ratings are out of. Missing means 5, the first scale. */
@@ -49,6 +59,7 @@ export function rescaleRatings(library: Library): Library {
 export interface LibraryView {
   members: Member[];
   entries: LibraryEntry[];
+  groups: Group[];
   /** With sign-in on: this account's member, or null until a name is chosen. */
   me?: string | null;
   /** With sign-in on: the members who belong to an account. */

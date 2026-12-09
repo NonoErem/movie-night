@@ -1,0 +1,48 @@
+@if (library.groups().length || editing()) {
+  <div class="chips" role="group" [attr.aria-label]="i18n.text().group">
+    <span>{{ i18n.text().group }}</span>
+    <button type="button" [attr.aria-pressed]="!library.activeGroup()" (click)="library.selectGroup(null)">
+      {{ i18n.text().everyone }}
+    </button>
+    @for (item of library.groups(); track item.id) {
+      <button type="button" [attr.aria-pressed]="item.id === library.activeGroup()?.id" (click)="library.selectGroup(item.id)">
+        {{ item.name }}
+      </button>
+    }
+  </div>
+}
+
+@if (editing() === null) {
+  <div class="links">
+    <button type="button" class="link" (click)="open('new')">{{ i18n.text().newGroup }}</button>
+    @if (library.activeGroup(); as active) {
+      <button type="button" class="link" (click)="open(active.id)">{{ i18n.text().editGroup }}</button>
+    }
+  </div>
+} @else {
+  <form #form (submit)="save($event, form, groupName.value)">
+    <input
+      #groupName
+      maxlength="30"
+      [value]="group()?.name ?? ''"
+      [attr.aria-label]="i18n.text().groupName"
+      [placeholder]="i18n.text().groupName"
+    />
+    <fieldset>
+      <legend>{{ i18n.text().whoIsIn }}</legend>
+      @for (member of library.everyone(); track member.id) {
+        <label>
+          <input type="checkbox" [value]="member.id" [checked]="isTicked(member.id)" />
+          {{ member.name }}
+        </label>
+      }
+    </fieldset>
+    <div class="buttons">
+      <button type="submit" class="primary">{{ i18n.text().saveNote }}</button>
+      <button type="button" (click)="editing.set(null)">{{ i18n.text().cancel }}</button>
+      @if (group(); as current) {
+        <button type="button" class="danger" (click)="remove(current.id)">{{ i18n.text().deleteGroup }}</button>
+      }
+    </div>
+  </form>
+}

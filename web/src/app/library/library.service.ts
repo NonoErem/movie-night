@@ -16,9 +16,16 @@ export interface LibraryEntry {
   notes?: Record<string, string>;
 }
 
+export interface Group {
+  id: string;
+  name: string;
+  memberIds: string[];
+}
+
 export interface Library {
   members: Member[];
   entries: LibraryEntry[];
+  groups?: Group[];
   /** Sent when sign-in is on: this account's member, or null until a name is chosen. */
   me?: string | null;
   /** Members who belong to an account. */
@@ -26,6 +33,7 @@ export interface Library {
 }
 
 const MEMBER_KEY = 'movie-night.member';
+const GROUP_KEY = 'movie-night.group';
 
 @Injectable({ providedIn: 'root' })
 export class LibraryService {
@@ -33,18 +41,32 @@ export class LibraryService {
   private readonly library = signal<Library>({ members: [], entries: [] });
   private readonly selectedId = signal(localStorage.getItem(MEMBER_KEY));
 
-  readonly members = computed(() => this.library().members);
+  private readonly groupId = signal(localStorage.getItem(GROUP_KEY));
+
+  /** Everybody in the library, in any group. */
+  readonly everyone = computed(() => this.library().members);
+  readonly groups = computed(() => this.library().groups ?? []);
+  /** The group this device looks at, or undefined for everybody. */
+  readonly activeGroup = computed(() => this.groups().find((g) => g.id === this.groupId()));
+  /** Who the screens show: the group's people, and always yourself. Everybody without a group. */
+  readonly members = computed(() => {
+    const group = this.activeGroup();
+    const me = this.currentMember();
+    return group
+      ? this.everyone().filter((m) => group.memberIds.includes(m.id) || m.id === me?.id)
+      : this.everyone();
+  });
   readonly entries = computed(() => this.library().entries);
   /** Undefined without sign-in, null when this account still needs a name. */
   readonly me = computed(() => this.library().me);
   readonly unclaimed = computed(() =>
-    this.members().filter((m) => !this.library().claimed?.includes(m.id)),
+    this.everyone().filter((m) => !this.library().claimed?.includes(m.id)),
   );
   /** With sign-in, the account decides. Without it, whoever was picked on this device. */
   readonly currentMember = computed(() => {
     const me = this.me();
     const id = me === undefined ? this.selectedId() : me;
-    return this.members().find((m) => m.id === id);
+    return this.everyone().find((m) => m.id === id);
   });
   readonly error = signal('');
 
@@ -57,8 +79,34 @@ export class LibraryService {
     localStorage.setItem(MEMBER_KEY, id);
   }
 
+  /** Picks the group to look at on this device. No id means everybody. */
+  selectGroup(id: string | null): void {
+    this.groupId.set(id);
+    if (id) localStorage.setItem(GROUP_KEY, id);
+    else localStorage.removeItem(GROUP_KEY);
+  }
+
+  /** The new group is opened straight away. */
+  createGroup(name: string, memberIds: string[]): void {
+    this.apply(this.http.post<Library>('/api/library/groups', { name, memberIds }), (library) => {
+      const added = library.groups?.find((g) => g.name.toLowerCase() === name.trim().toLowerCase());
+      if (added) this.selectGroup(added.id);
+    });
+  }
+
+  updateGroup(id: string, name: string, memberIds: string[]): void {
+    this.apply(this.http.put<Library>(`/api/library/groups/${id}`, { name, memberIds }));
+  }
+
+  deleteGroup(id: string): void {
+    this.apply(this.http.delete<Library>(`/api/library/groups/${id}`), () => {
+      if (this.groupId() === id) this.selectGroup(null);
+    });
+  }
+
   addMember(name: string): void {
-    this.apply(this.http.post<Library>('/api/library/members', { name }), (library) => {
+    const groupId = this.activeGroup()?.id;
+    this.apply(this.http.post<Library>('/api/library/members', { name, groupId }), (library) => {
       const added = library.members.find((m) => m.name.toLowerCase() === name.trim().toLowerCase());
       if (added) this.selectMember(added.id);
     });

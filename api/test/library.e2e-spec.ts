@@ -95,6 +95,32 @@ describe('Library API (e2e)', () => {
     expect((await http().delete('/api/vote').expect(200)).body).toEqual({ vote: null });
   });
 
+  it('creates, changes and deletes a group', async () => {
+    const created = await http().post('/api/library/groups').send({ name: ' Family ', memberIds: [memberId, memberId] }).expect(201);
+    const [group] = created.body.groups;
+    expect(group).toMatchObject({ name: 'Family', memberIds: [memberId] });
+
+    await http().post('/api/library/groups').send({ name: 'family' }).expect(409);
+    await http().post('/api/library/groups').send({ name: '' }).expect(400);
+    await http().post('/api/library/groups').send({ name: 'Ghosts', memberIds: ['nobody'] }).expect(404);
+    await http().post('/api/library/groups').send({ name: 'Bad', memberIds: 'x' }).expect(400);
+
+    // A person added while a group is open joins that group.
+    const added = await http().post('/api/library/members').send({ name: 'Robin', groupId: group.id }).expect(201);
+    const robin = added.body.members.find((m: { name: string }) => m.name === 'Robin').id;
+    expect(added.body.groups[0].memberIds).toEqual([memberId, robin]);
+    await http().post('/api/library/members').send({ name: 'Lost', groupId: 'nope' }).expect(404);
+
+    const renamed = await http().put(`/api/library/groups/${group.id}`).send({ name: 'Cousins', memberIds: [robin] }).expect(200);
+    expect(renamed.body.groups[0]).toMatchObject({ name: 'Cousins', memberIds: [robin] });
+    await http().put('/api/library/groups/nope').send({ name: 'X' }).expect(404);
+
+    const gone = await http().delete(`/api/library/groups/${group.id}`).expect(200);
+    expect(gone.body.groups).toEqual([]);
+    expect(gone.body.members).toHaveLength(2);
+    await http().delete(`/api/library/groups/${group.id}`).expect(404);
+  });
+
   it('rejects bad input', async () => {
     await http().put(`/api/library/films/-1/ratings/${memberId}`).send({ film, stars: 8 }).expect(400);
     await http().put('/api/library/films/-1/ratings/nobody').send({ film, stars: 3 }).expect(404);

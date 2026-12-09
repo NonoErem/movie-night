@@ -43,6 +43,20 @@ English button names.
 
 Two people cannot have the same name.
 
+### Groups: see only the people you know
+
+When the list of people gets long, make a group.
+
+1. Click **New group**, type a name, tick who belongs to it (you are ticked already) and click **Save**.
+2. Next to **Group:**, click a group to see only its people, or **Everyone** to see all of them.
+   **Edit group** changes the name or the people, and deletes the group.
+
+The group you pick sets who appears next to **I am:**, under each film's ratings, and in **Who is watching tonight?**.
+You always see yourself. Your browser remembers the group, so each person can look at a different one.
+A person you add while a group is open joins that group.
+
+A group is only a filter: the watchlist, ratings and notes stay shared, and anyone who can use the app can change groups.
+
 ## 3. Find and rate films
 
 - On **Search**, type a title and click **Search**.
