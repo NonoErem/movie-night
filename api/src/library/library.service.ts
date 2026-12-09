@@ -7,7 +7,7 @@ import {
 } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
 import type { Film } from '../films/film.js';
-import type { Library, LibraryEntry, LibraryView } from './library.js';
+import { MAX_STARS, type Library, type LibraryEntry, type LibraryView } from './library.js';
 import { LibraryStore } from './library.store.js';
 
 const POSTER = /^https:\/\/image\.tmdb\.org\/t\/p\/w342\/[\w-]+\.(jpg|png)$/;
@@ -89,9 +89,9 @@ export class LibraryService {
 
   /** A null rating removes the member's stars. */
   rate(filmId: number, memberId: string, film: unknown, stars: unknown, email?: string): Promise<Library> {
-    const valid = stars === null || (Number.isInteger(stars) && Number(stars) >= 1 && Number(stars) <= 10);
+    const valid = stars === null || (Number.isInteger(stars) && Number(stars) >= 1 && Number(stars) <= MAX_STARS);
     if (!valid) {
-      throw new BadRequestException('Stars must be a whole number from 1 to 10, or null.');
+      throw new BadRequestException(`Stars must be a whole number from 1 to ${MAX_STARS}, or null.`);
     }
     return this.updateEntry(filmId, film, (entry, library) => {
       this.checkIdentity(library, memberId, email);

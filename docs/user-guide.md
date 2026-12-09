@@ -47,7 +47,7 @@ Two people cannot have the same name.
 
 - On **Search**, type a title and click **Search**.
 - Click **Add to watchlist** for films you want to watch. Click again to remove it.
-- Click a star to rate a film you have seen, from 1 to 10. Your score appears beside the stars.
+- Click a star to rate a film you have seen, from 1 to 7. Your score appears beside the stars, for example 5/7.
   Click your current rating to remove it.
 
 Rate films you disliked too. That is how the app learns what to avoid.

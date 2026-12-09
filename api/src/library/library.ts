@@ -8,7 +8,7 @@ export interface Member {
 export interface LibraryEntry {
   film: Film;
   onWatchlist: boolean;
-  /** Stars from 1 to 10, keyed by member id. */
+  /** Stars from 1 to MAX_STARS, keyed by member id. */
   ratings: Record<string, number>;
 }
 
@@ -17,18 +17,27 @@ export interface Library {
   entries: LibraryEntry[];
   /** Which member each signed-in email is. Never sent to browsers. */
   owners?: Record<string, string>;
-  /** Set once the ratings are out of 10. */
-  scale?: 10;
+  /** What the saved ratings are out of. Missing means 5, the first scale. */
+  scale?: number;
 }
 
-/** Ratings used to be out of 5. A library saved then has no `scale`: double them, once. */
-export function toTenStars(library: Library): Library {
-  if (library.scale !== 10) {
+/** What a rating is out of, and how many stars the screens show. */
+export const MAX_STARS = 7;
+
+/**
+ * Puts saved ratings on the current scale, once. A library records what its ratings are out
+ * of; one saved before that was out of 5.
+ */
+export function rescaleRatings(library: Library): Library {
+  const from = library.scale ?? 5;
+  if (from !== MAX_STARS) {
     for (const { ratings } of library.entries) {
-      for (const member in ratings) ratings[member] *= 2;
+      for (const member in ratings) {
+        ratings[member] = Math.min(MAX_STARS, Math.max(1, Math.round((ratings[member] * MAX_STARS) / from)));
+      }
     }
-    library.scale = 10;
   }
+  library.scale = MAX_STARS;
   return library;
 }
 

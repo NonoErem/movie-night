@@ -18,7 +18,7 @@ function fakeDb(saved?: object) {
 describe('FirestoreLibraryStore', () => {
   it('starts empty, then keeps changes', async () => {
     const store = new FirestoreLibraryStore(fakeDb().db);
-    expect(await store.read()).toEqual({ members: [], entries: [], scale: 10 });
+    expect(await store.read()).toEqual({ members: [], entries: [], scale: 7 });
 
     await store.update((library) => library.members.push({ id: 'a', name: 'Sam' }));
     expect((await store.read()).members).toEqual([{ id: 'a', name: 'Sam' }]);

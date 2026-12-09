@@ -80,7 +80,7 @@ describe('Library API (e2e)', () => {
   });
 
   it('rejects bad input', async () => {
-    await http().put(`/api/library/films/-1/ratings/${memberId}`).send({ film, stars: 11 }).expect(400);
+    await http().put(`/api/library/films/-1/ratings/${memberId}`).send({ film, stars: 8 }).expect(400);
     await http().put('/api/library/films/-1/ratings/nobody').send({ film, stars: 3 }).expect(404);
     await http().put('/api/library/films/-2/watchlist').send({ film, onWatchlist: true }).expect(400);
   });
