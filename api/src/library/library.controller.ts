@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Param, ParseIntPipe, Post, Put, Req } from '@nestjs/common';
+import { Body, Controller, Delete, Get, Param, ParseIntPipe, Post, Put, Req } from '@nestjs/common';
 import type { LibraryView } from './library.js';
 import { LibraryService } from './library.service.js';
 
@@ -23,8 +23,33 @@ export class LibraryController {
   }
 
   @Post('members')
-  async addMember(@Req() { email }: Asker, @Body() body?: { name?: unknown }): Promise<LibraryView> {
-    return this.library.view(await this.library.addMember(body?.name, email), email);
+  async addMember(
+    @Req() { email }: Asker,
+    @Body() body?: { name?: unknown; groupId?: unknown },
+  ): Promise<LibraryView> {
+    return this.library.view(await this.library.addMember(body?.name, email, body?.groupId), email);
+  }
+
+  @Post('groups')
+  async createGroup(
+    @Req() { email }: Asker,
+    @Body() body?: { name?: unknown; memberIds?: unknown },
+  ): Promise<LibraryView> {
+    return this.library.view(await this.library.createGroup(body?.name, body?.memberIds ?? []), email);
+  }
+
+  @Put('groups/:groupId')
+  async updateGroup(
+    @Req() { email }: Asker,
+    @Param('groupId') groupId: string,
+    @Body() body?: { name?: unknown; memberIds?: unknown },
+  ): Promise<LibraryView> {
+    return this.library.view(await this.library.updateGroup(groupId, body?.name, body?.memberIds), email);
+  }
+
+  @Delete('groups/:groupId')
+  async deleteGroup(@Req() { email }: Asker, @Param('groupId') groupId: string): Promise<LibraryView> {
+    return this.library.view(await this.library.deleteGroup(groupId), email);
   }
 
   @Put('films/:filmId/watchlist')

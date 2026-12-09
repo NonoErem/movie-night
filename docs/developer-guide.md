@@ -101,6 +101,7 @@ Returning the whole library keeps the code simple. It would be wasteful with tho
 ```json
 {
   "members": [{ "id": "a-uuid", "name": "Sam" }],
+  "groups": [{ "id": "g-uuid", "name": "Family", "memberIds": ["a-uuid"] }],
   "entries": [
     {
       "film": { "id": -1, "title": "Spirited Away", "year": 2001, "overview": "...", "genres": ["Animation"] },
@@ -122,6 +123,10 @@ Returning the whole library keeps the code simple. It would be wasteful with tho
   `scale`, and `rescaleRatings()` converts older ratings (out of 5 when `scale` is missing) when it reads them.
   The next save keeps it that way. Changing the number later works the same, though converting loses a little.
 - An entry is deleted when it is off the watchlist and has no ratings or notes.
+- Groups (`library.groups`, at most 20) are a filter, not separate libraries: films and ratings stay shared. The web app
+  keeps the open group in `localStorage` (`movie-night.group`) and `LibraryService.members` returns only that group's
+  people plus the current one; `everyone` is the full list. Names are unique per group list, and the API does not hide
+  anyone: hiding is for the screen.
 - Notes are private: `LibraryService.view()` gives each signed-in account only its own. Without sign-in, there is no
   account to hide them from, so everyone sees all (the screen still shows only yours).
 - Each entry keeps a copy of the film, so listing films needs no call to TMDB.
@@ -138,7 +143,10 @@ Returning the whole library keeps the code simple. It would be wasteful with tho
 | `GET /api/films` | `?q=title` | `{ source, films }` |
 | `GET /api/films/translations` | `?lang=fr&ids=1,2` (40 at most) | `{ id: { title?, overview?, posterUrl? } }` |
 | `GET /api/library` | | Library |
-| `POST /api/library/members` | `{ name }` | Library |
+| `POST /api/library/members` | `{ name, groupId? }`, the person joins that group | Library |
+| `POST /api/library/groups` | `{ name, memberIds }` | Library |
+| `PUT /api/library/groups/:groupId` | `{ name?, memberIds? }` | Library |
+| `DELETE /api/library/groups/:groupId` | | Library |
 | `PUT /api/library/films/:filmId/watchlist` | `{ film, onWatchlist }` | Library |
 | `PUT /api/library/films/:filmId/ratings/:memberId` | `{ film, stars }`, `null` removes | Library |
 | `PUT /api/library/films/:filmId/notes/:memberId` | `{ film, note }`, `null` or empty removes | Library |

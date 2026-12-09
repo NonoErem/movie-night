@@ -7,7 +7,15 @@ import {
 } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
 import type { Film } from '../films/film.js';
-import { MAX_NOTE_LENGTH, MAX_STARS, type Library, type LibraryEntry, type LibraryView } from './library.js';
+import {
+  MAX_GROUPS,
+  MAX_NOTE_LENGTH,
+  MAX_STARS,
+  type Group,
+  type Library,
+  type LibraryEntry,
+  type LibraryView,
+} from './library.js';
 import { LibraryStore } from './library.store.js';
 
 const POSTER = /^https:\/\/image\.tmdb\.org\/t\/p\/w342\/[\w-]+\.(jpg|png)$/;
@@ -21,15 +29,15 @@ export class LibraryService {
   }
 
   /** What an account may see: no emails. Without sign-in there is no account. */
-  view({ members, entries, owners = {} }: Library, email?: string): LibraryView {
-    if (!email) return { members, entries };
+  view({ members, entries, groups = [], owners = {} }: Library, email?: string): LibraryView {
+    if (!email) return { members, entries, groups };
     // Notes are private: each account gets its own and nobody else's.
     const mine = owners[email];
     const visible = entries.map(({ notes, ...entry }) => ({
       ...entry,
       ...(notes && mine && notes[mine] && { notes: { [mine]: notes[mine] } }),
     }));
-    return { members, entries: visible, me: mine ?? null, claimed: Object.values(owners) };
+    return { members, entries: visible, groups, me: mine ?? null, claimed: Object.values(owners) };
   }
 
   /** Throws unless this account is that member. Does nothing without sign-in. */
@@ -39,12 +47,71 @@ export class LibraryService {
     }
   }
 
-  addMember(name: unknown, email?: string): Promise<Library> {
+  /** With a group, the new person joins it too, or they would vanish from the screen. */
+  addMember(name: unknown, email?: string, groupId?: unknown): Promise<Library> {
     if (email) {
       throw new ForbiddenException('Each person chooses their own name when they sign in.');
     }
     const trimmed = this.checkName(name);
-    return this.store.update((library) => this.newMember(library, trimmed));
+    return this.store.update((library) => {
+      const group = typeof groupId === 'string' ? this.findGroup(library, groupId) : undefined;
+      const id = this.newMember(library, trimmed);
+      group?.memberIds.push(id);
+    });
+  }
+
+  createGroup(name: unknown, memberIds: unknown): Promise<Library> {
+    const trimmed = this.checkName(name);
+    return this.store.update((library) => {
+      const groups = (library.groups ??= []);
+      if (groups.length >= MAX_GROUPS) throw new ConflictException(`There can be ${MAX_GROUPS} groups at most.`);
+      this.checkGroupName(library, trimmed);
+      groups.push({ id: randomUUID(), name: trimmed, memberIds: this.checkMembers(library, memberIds) });
+    });
+  }
+
+  /** Renames a group, changes who is in it, or both. */
+  updateGroup(groupId: string, name: unknown, memberIds: unknown): Promise<Library> {
+    const trimmed = name === undefined ? undefined : this.checkName(name);
+    return this.store.update((library) => {
+      const group = this.findGroup(library, groupId);
+      if (trimmed !== undefined) {
+        this.checkGroupName(library, trimmed, group);
+        group.name = trimmed;
+      }
+      if (memberIds !== undefined) group.memberIds = this.checkMembers(library, memberIds);
+    });
+  }
+
+  deleteGroup(groupId: string): Promise<Library> {
+    return this.store.update((library) => {
+      this.findGroup(library, groupId);
+      library.groups = library.groups?.filter((g) => g.id !== groupId);
+    });
+  }
+
+  private findGroup(library: Library, groupId: string): Group {
+    const group = library.groups?.find((g) => g.id === groupId);
+    if (!group) throw new NotFoundException('Unknown group.');
+    return group;
+  }
+
+  private checkGroupName(library: Library, name: string, except?: Group): void {
+    if (library.groups?.some((g) => g !== except && g.name.toLowerCase() === name.toLowerCase())) {
+      throw new ConflictException('That group name is already used.');
+    }
+  }
+
+  /** Known people only, each once. */
+  private checkMembers(library: Library, input: unknown): string[] {
+    if (!Array.isArray(input) || !input.every((id) => typeof id === 'string')) {
+      throw new BadRequestException('memberIds must be a list of ids.');
+    }
+    const ids = [...new Set(input as string[])];
+    if (!ids.every((id) => library.members.some((m) => m.id === id))) {
+      throw new NotFoundException('Unknown family member.');
+    }
+    return ids;
   }
 
   /** Ties an account to a name, for good: either a new one, or one nobody has taken. */
