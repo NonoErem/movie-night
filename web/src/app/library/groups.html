@@ -12,9 +12,18 @@
   </div>
 }
 
-@if (editing() === null) {
+@if (joining()) {
+  <form (submit)="join($event, code.value)">
+    <input #code maxlength="40" [attr.aria-label]="i18n.text().groupCode" [placeholder]="i18n.text().groupCode" />
+    <button type="submit" class="primary">{{ i18n.text().join }}</button>
+    <button type="button" (click)="joining.set(false)">{{ i18n.text().cancel }}</button>
+  </form>
+} @else if (editing() === null) {
   <div class="links">
     <button type="button" class="link" (click)="open('new')">{{ i18n.text().newGroup }}</button>
+    @if (library.me() !== undefined) {
+      <button type="button" class="link" (click)="joining.set(true)">{{ i18n.text().joinGroup }}</button>
+    }
     @if (library.activeGroup(); as active) {
       <button type="button" class="link" (click)="open(active.id)">{{ i18n.text().editGroup }}</button>
     }
@@ -37,6 +46,9 @@
         </label>
       }
     </fieldset>
+    @if (group()?.code; as code) {
+      <p class="muted">{{ i18n.text().shareCode }} <strong class="code">{{ code }}</strong></p>
+    }
     <div class="buttons">
       <button type="submit" class="primary">{{ i18n.text().saveNote }}</button>
       <button type="button" (click)="editing.set(null)">{{ i18n.text().cancel }}</button>

@@ -16,7 +16,10 @@ import {
   type LibraryEntry,
   type LibraryView,
 } from './library.js';
+import { signInSettings } from '../auth/sign-in.settings.js';
 import { LibraryStore } from './library.store.js';
+
+const newCode = () => randomUUID().replaceAll('-', '').slice(0, 12);
 
 const POSTER = /^https:\/\/image\.tmdb\.org\/t\/p\/w342\/[\w-]+\.(jpg|png)$/;
 
@@ -28,16 +31,65 @@ export class LibraryService {
     return this.store.read();
   }
 
-  /** What an account may see: no emails. Without sign-in there is no account. */
-  view({ members, entries, groups = [], owners = {} }: Library, email?: string): LibraryView {
-    if (!email) return { members, entries, groups };
-    // Notes are private: each account gets its own and nobody else's.
+  /**
+   * What a browser asks for. With sign-in on, the first time saves the starting group: the people
+   * who were already here, without those who joined by invitation. Each of those sees only themselves.
+   */
+  async getFor(email?: string): Promise<Library> {
+    const library = await this.store.read();
+    const settings = signInSettings();
+    const missing = !library.groups || library.groups.some((g) => !g.code);
+    if (!email || !settings || !missing) return library;
+    return this.store.update((current) => {
+      const { owners = {} } = current;
+      const invited = new Set(Object.entries(owners).filter(([e]) => !settings.allowed.has(e)).map(([, id]) => id));
+      current.groups ??= [{ id: 'family', name: 'Family', memberIds: current.members.filter((m) => !invited.has(m.id)).map((m) => m.id) }];
+      for (const group of current.groups) group.code ??= newCode();
+    });
+  }
+
+  /**
+   * The people an account may see: itself, and those in its groups. Without sign-in, everybody.
+   * A listed account that has no name yet also sees the names nobody has taken in the starting group,
+   * which were made before accounts existed.
+   */
+  visibleTo({ members, groups = [], owners = {} }: Library, email?: string): Set<string> {
+    if (!email) return new Set(members.map((m) => m.id));
     const mine = owners[email];
-    const visible = entries.map(({ notes, ...entry }) => ({
-      ...entry,
-      ...(notes && mine && notes[mine] && { notes: { [mine]: notes[mine] } }),
-    }));
-    return { members, entries: visible, groups, me: mine ?? null, claimed: Object.values(owners) };
+    if (!mine) {
+      if (!signInSettings()?.allowed.has(email)) return new Set();
+      const taken = new Set(Object.values(owners));
+      return new Set(groups.find((g) => g.id === 'family')?.memberIds.filter((id) => !taken.has(id)));
+    }
+    return new Set([mine, ...groups.filter((g) => g.memberIds.includes(mine)).flatMap((g) => g.memberIds)]);
+  }
+
+  /** Throws unless this account may see all of these people. */
+  checkVisible(library: Library, ids: readonly string[], email?: string): void {
+    const visible = this.visibleTo(library, email);
+    if (!ids.every((id) => visible.has(id))) throw new NotFoundException('Unknown family member.');
+  }
+
+  /** What an account may see: no emails. Without sign-in there is no account. */
+  view(library: Library, email?: string): LibraryView {
+    const { members, entries, groups = [], owners = {} } = library;
+    if (!email) return { members, entries, groups };
+    // Only the people this account may see, and what they said. Notes are private: just your own.
+    const mine = owners[email];
+    const seen = this.visibleTo(library, email);
+    const visible = entries.flatMap(({ notes, ratings, ...entry }) => {
+      const shown = Object.fromEntries(Object.entries(ratings).filter(([id]) => seen.has(id)));
+      const note = notes && mine && notes[mine] ? { notes: { [mine]: notes[mine] } } : {};
+      const keep = entry.onWatchlist || Object.keys(shown).length > 0 || 'notes' in note;
+      return keep ? [{ ...entry, ratings: shown, ...note }] : [];
+    });
+    return {
+      members: members.filter((m) => seen.has(m.id)),
+      entries: visible,
+      groups: mine ? groups.filter((g) => g.memberIds.includes(mine)) : [],
+      me: mine ?? null,
+      claimed: Object.values(owners).filter((id) => seen.has(id)),
+    };
   }
 
   /** Throws unless this account is that member. Does nothing without sign-in. */
@@ -60,39 +112,55 @@ export class LibraryService {
     });
   }
 
-  createGroup(name: unknown, memberIds: unknown): Promise<Library> {
+  /** With sign-in, you are in the groups you make, and can only add people you can see. */
+  createGroup(name: unknown, memberIds: unknown, email?: string): Promise<Library> {
     const trimmed = this.checkName(name);
     return this.store.update((library) => {
       const groups = (library.groups ??= []);
       if (groups.length >= MAX_GROUPS) throw new ConflictException(`There can be ${MAX_GROUPS} groups at most.`);
       this.checkGroupName(library, trimmed);
-      groups.push({ id: randomUUID(), name: trimmed, memberIds: this.checkMembers(library, memberIds) });
+      const ids = this.checkMembers(library, memberIds, email);
+      groups.push({ id: randomUUID(), name: trimmed, memberIds: ids, code: newCode() });
     });
   }
 
   /** Renames a group, changes who is in it, or both. */
-  updateGroup(groupId: string, name: unknown, memberIds: unknown): Promise<Library> {
+  updateGroup(groupId: string, name: unknown, memberIds: unknown, email?: string): Promise<Library> {
     const trimmed = name === undefined ? undefined : this.checkName(name);
     return this.store.update((library) => {
-      const group = this.findGroup(library, groupId);
+      const group = this.findGroup(library, groupId, email);
       if (trimmed !== undefined) {
         this.checkGroupName(library, trimmed, group);
         group.name = trimmed;
       }
-      if (memberIds !== undefined) group.memberIds = this.checkMembers(library, memberIds);
+      if (memberIds !== undefined) group.memberIds = this.checkMembers(library, memberIds, email);
     });
   }
 
-  deleteGroup(groupId: string): Promise<Library> {
+  deleteGroup(groupId: string, email?: string): Promise<Library> {
     return this.store.update((library) => {
-      this.findGroup(library, groupId);
+      this.findGroup(library, groupId, email);
       library.groups = library.groups?.filter((g) => g.id !== groupId);
     });
   }
 
-  private findGroup(library: Library, groupId: string): Group {
+  /** Puts an account's person into the group that has this code. */
+  joinGroup(code: unknown, email?: string): Promise<Library> {
+    if (!email) throw new BadRequestException('Sign-in is off.');
+    return this.store.update((library) => {
+      const mine = library.owners?.[email];
+      if (!mine) throw new BadRequestException('Choose your name first.');
+      const group = typeof code === 'string' && code ? library.groups?.find((g) => g.code === code.trim()) : undefined;
+      if (!group) throw new NotFoundException('No group has that code.');
+      if (!group.memberIds.includes(mine)) group.memberIds.push(mine);
+    });
+  }
+
+  /** With sign-in, only a group you are in exists for you. */
+  private findGroup(library: Library, groupId: string, email?: string): Group {
+    const mine = email ? library.owners?.[email] : undefined;
     const group = library.groups?.find((g) => g.id === groupId);
-    if (!group) throw new NotFoundException('Unknown group.');
+    if (!group || (email && (!mine || !group.memberIds.includes(mine)))) throw new NotFoundException('Unknown group.');
     return group;
   }
 
@@ -102,15 +170,15 @@ export class LibraryService {
     }
   }
 
-  /** Known people only, each once. */
-  private checkMembers(library: Library, input: unknown): string[] {
+  /** Known people only, each once. With sign-in: people you can see, and always you. */
+  private checkMembers(library: Library, input: unknown, email?: string): string[] {
     if (!Array.isArray(input) || !input.every((id) => typeof id === 'string')) {
       throw new BadRequestException('memberIds must be a list of ids.');
     }
-    const ids = [...new Set(input as string[])];
-    if (!ids.every((id) => library.members.some((m) => m.id === id))) {
-      throw new NotFoundException('Unknown family member.');
-    }
+    const mine = email ? library.owners?.[email] : undefined;
+    if (email && !mine) throw new BadRequestException('Choose your name first.');
+    const ids = [...new Set([...(mine ? [mine] : []), ...(input as string[])])];
+    this.checkVisible(library, ids, email);
     return ids;
   }
 
@@ -126,7 +194,9 @@ export class LibraryService {
         return;
       }
       const member = library.members.find((m) => m.id === memberId);
-      if (!member) throw new NotFoundException('Unknown family member.');
+      if (!member || !this.visibleTo(library, email).has(member.id)) {
+        throw new NotFoundException('Unknown family member.');
+      }
       if (Object.values(owners).includes(member.id)) {
         throw new ConflictException('That name is already taken.');
       }

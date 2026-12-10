@@ -11,7 +11,7 @@ export class LibraryController {
 
   @Get()
   async get(@Req() { email }: Asker): Promise<LibraryView> {
-    return this.library.view(await this.library.get(), email);
+    return this.library.view(await this.library.getFor(email), email);
   }
 
   @Post('me')
@@ -35,7 +35,13 @@ export class LibraryController {
     @Req() { email }: Asker,
     @Body() body?: { name?: unknown; memberIds?: unknown },
   ): Promise<LibraryView> {
-    return this.library.view(await this.library.createGroup(body?.name, body?.memberIds ?? []), email);
+    return this.library.view(await this.library.createGroup(body?.name, body?.memberIds ?? [], email), email);
+  }
+
+  /** For an account that was given a group's code. */
+  @Post('groups/join')
+  async joinGroup(@Req() { email }: Asker, @Body() body?: { code?: unknown }): Promise<LibraryView> {
+    return this.library.view(await this.library.joinGroup(body?.code, email), email);
   }
 
   @Put('groups/:groupId')
@@ -44,12 +50,12 @@ export class LibraryController {
     @Param('groupId') groupId: string,
     @Body() body?: { name?: unknown; memberIds?: unknown },
   ): Promise<LibraryView> {
-    return this.library.view(await this.library.updateGroup(groupId, body?.name, body?.memberIds), email);
+    return this.library.view(await this.library.updateGroup(groupId, body?.name, body?.memberIds, email), email);
   }
 
   @Delete('groups/:groupId')
   async deleteGroup(@Req() { email }: Asker, @Param('groupId') groupId: string): Promise<LibraryView> {
-    return this.library.view(await this.library.deleteGroup(groupId), email);
+    return this.library.view(await this.library.deleteGroup(groupId, email), email);
   }
 
   @Put('films/:filmId/watchlist')

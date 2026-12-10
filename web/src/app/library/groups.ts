@@ -14,6 +14,7 @@ export class Groups {
 
   /** 'new', a group id, or nothing when the form is closed. */
   protected readonly editing = signal<string | null>(null);
+  protected readonly joining = signal(false);
   protected readonly group = computed(() => this.library.groups().find((g) => g.id === this.editing()));
 
   protected isTicked(id: string): boolean {
@@ -33,6 +34,13 @@ export class Groups {
     if (group) this.library.updateGroup(group.id, name, ids);
     else this.library.createGroup(name, ids);
     this.editing.set(null);
+  }
+
+  protected join(event: Event, code: string): void {
+    event.preventDefault();
+    if (!code.trim()) return;
+    this.library.joinGroup(code);
+    this.joining.set(false);
   }
 
   protected remove(id: string): void {
