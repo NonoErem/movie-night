@@ -16,11 +16,16 @@ export interface LibraryEntry {
 
 export const MAX_NOTE_LENGTH = 300;
 
-/** A set of people who know each other. Only a filter: the films and ratings stay shared. */
+/**
+ * A set of people who know each other. With sign-in on, an account only receives itself and the
+ * people it shares a group with. The films stay shared.
+ */
 export interface Group {
   id: string;
   name: string;
   memberIds: string[];
+  /** Whoever has it can join the group. Only members receive it. */
+  code?: string;
 }
 
 export const MAX_GROUPS = 20;

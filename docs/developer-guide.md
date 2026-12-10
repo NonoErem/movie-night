@@ -123,10 +123,15 @@ Returning the whole library keeps the code simple. It would be wasteful with tho
   `scale`, and `rescaleRatings()` converts older ratings (out of 5 when `scale` is missing) when it reads them.
   The next save keeps it that way. Changing the number later works the same, though converting loses a little.
 - An entry is deleted when it is off the watchlist and has no ratings or notes.
-- Groups (`library.groups`, at most 20) are a filter, not separate libraries: films and ratings stay shared. The web app
-  keeps the open group in `localStorage` (`movie-night.group`) and `LibraryService.members` returns only that group's
-  people plus the current one; `everyone` is the full list. Names are unique per group list, and the API does not hide
-  anyone: hiding is for the screen.
+- Groups (`library.groups`, at most 20) do not split the library: films stay shared. Without sign-in they are a filter in
+  the browser (open group in `localStorage` as `movie-night.group`). With sign-in they are access:
+  `LibraryService.visibleTo()` gives an account itself plus the people of the groups it is in, and `view()` sends only
+  those members, their ratings, the groups containing the account (with their `code`) and the entries that still
+  matter. Recommendations, votes, group changes and name claims check `checkVisible()`.
+- `getFor(email)` saves the starting group once: id `family`, everyone not owned by an account outside `ALLOWED_EMAILS`.
+  A listed account with no name yet sees the unclaimed names of that group so that it can still take one.
+- Known limits: a vote's voters are the same for everyone, the watchlist is shared, and "That name is already used"
+  tells that a hidden person exists.
 - Notes are private: `LibraryService.view()` gives each signed-in account only its own. Without sign-in, there is no
   account to hide them from, so everyone sees all (the screen still shows only yours).
 - Each entry keeps a copy of the film, so listing films needs no call to TMDB.
@@ -146,6 +151,7 @@ Returning the whole library keeps the code simple. It would be wasteful with tho
 | `POST /api/library/members` | `{ name, groupId? }`, the person joins that group | Library |
 | `POST /api/library/groups` | `{ name, memberIds }` | Library |
 | `PUT /api/library/groups/:groupId` | `{ name?, memberIds? }` | Library |
+| `POST /api/library/groups/join` | `{ code }`, adds the account's person to that group | Library |
 | `DELETE /api/library/groups/:groupId` | | Library |
 | `PUT /api/library/films/:filmId/watchlist` | `{ film, onWatchlist }` | Library |
 | `PUT /api/library/films/:filmId/ratings/:memberId` | `{ film, stars }`, `null` removes | Library |

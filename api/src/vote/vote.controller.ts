@@ -34,7 +34,9 @@ export class VoteController {
   ): Promise<VoteState> {
     if (!email) return this.votes.start(body?.members);
     // Someone without an account cannot vote, so the vote must not wait for them.
-    const { owners = {} } = await this.library.get();
+    const library = await this.library.get();
+    if (Array.isArray(body?.members)) this.library.checkVisible(library, body.members as string[], email);
+    const { owners = {} } = library;
     const withAccount = new Set(Object.values(owners));
     return this.votes.start(body?.members, (id) => withAccount.has(id));
   }

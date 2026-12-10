@@ -90,3 +90,30 @@ describe('Groups', () => {
     expect(localStorage.getItem('movie-night.group')).toBeNull();
   });
 });
+
+describe('Groups with sign-in', () => {
+  beforeEach(() => {
+    localStorage.clear();
+    TestBed.configureTestingModule({ providers: [provideHttpClient(), provideHttpClientTesting()] });
+  });
+  afterEach(() => localStorage.clear());
+
+  it('joins a group with its code and opens it', () => {
+    const http = TestBed.inject(HttpTestingController);
+    const library = TestBed.inject(LibraryService);
+    library.load();
+    http.expectOne('/api/library').flush({ members: [{ id: 'a', name: 'Sam' }], entries: [], groups: [], me: 'a' });
+
+    library.joinGroup(' abc123 ');
+    const request = http.expectOne('/api/library/groups/join');
+    expect(request.request.body).toEqual({ code: 'abc123' });
+    request.flush({
+      members: [{ id: 'a', name: 'Sam' }, { id: 'b', name: 'Robin' }],
+      entries: [],
+      groups: [{ id: 'g9', name: 'Friends', memberIds: ['a', 'b'], code: 'abc123' }],
+      me: 'a',
+    });
+    expect(library.activeGroup()?.name).toBe('Friends');
+    expect(library.members()).toHaveLength(2);
+  });
+});

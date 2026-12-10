@@ -55,7 +55,17 @@ The group you pick sets who appears next to **I am:**, under each film's ratings
 You always see yourself. Your browser remembers the group, so each person can look at a different one.
 A person you add while a group is open joins that group.
 
-A group is only a filter: the watchlist, ratings and notes stay shared, and anyone who can use the app can change groups.
+On your computer without sign-in, a group is only a filter: the watchlist and ratings stay shared.
+
+**With sign-in on (online), groups decide who you can see.** You only see yourself and the people in your groups, and
+only their ratings. Nobody else's name is sent to your browser. To get to know someone:
+
+1. Open your group with **Edit group**: it shows a **code**. Send it to them.
+2. They click **Join a group**, type the code and click **Join**.
+
+The first time the app starts after this was added, the people who were already here (and everyone you listed in
+`ALLOWED_EMAILS`) are put in a group called **Family**. People who joined through the invite link start with only
+themselves. The watchlist is still shared. While a vote runs, its voters' names show to everyone.
 
 ## 3. Find and rate films
 

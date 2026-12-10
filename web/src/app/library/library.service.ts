@@ -20,6 +20,8 @@ export interface Group {
   id: string;
   name: string;
   memberIds: string[];
+  /** Sent when sign-in is on: share it to let someone join. */
+  code?: string;
 }
 
 export interface Library {
@@ -96,6 +98,15 @@ export class LibraryService {
 
   updateGroup(id: string, name: string, memberIds: string[]): void {
     this.apply(this.http.put<Library>(`/api/library/groups/${id}`, { name, memberIds }));
+  }
+
+  /** With sign-in: someone gave you a group's code. */
+  joinGroup(code: string): void {
+    const known = new Set(this.groups().map((g) => g.id));
+    this.apply(this.http.post<Library>('/api/library/groups/join', { code: code.trim() }), (library) => {
+      const joined = library.groups?.find((g) => !known.has(g.id));
+      if (joined) this.selectGroup(joined.id);
+    });
   }
 
   deleteGroup(id: string): void {

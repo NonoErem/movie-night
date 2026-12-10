@@ -22,6 +22,7 @@ describe('One name per account (e2e)', () => {
       get: (path: string) => auth(agent.get(path)),
       post: (path: string, body: object) => auth(agent.post(path)).send(body),
       put: (path: string, body: object) => auth(agent.put(path)).send(body),
+      delete: (path: string) => auth(agent.delete(path)),
     };
   };
 
@@ -72,11 +73,11 @@ describe('One name per account (e2e)', () => {
     const sam = await as('sam').post('/api/library/me', { memberId: 'old-sam' }).expect(201);
     expect(sam.body.me).toBe('old-sam');
 
-    await as('alex').post('/api/library/me', { memberId: 'old-sam' }).expect(409);
+    await as('alex').post('/api/library/me', { memberId: 'old-sam' }).expect(404);
     await as('alex').post('/api/library/me', { name: 'sam' }).expect(409);
     await as('alex').post('/api/library/me', {}).expect(400);
     const alex = await as('alex').post('/api/library/me', { name: 'Alex' }).expect(201);
-    expect(alex.body.claimed).toHaveLength(2);
+    expect(alex.body.members).toEqual([{ id: alex.body.me, name: 'Alex' }]);
     expect(JSON.stringify(alex.body)).not.toContain('example.com');
 
     // One name per account, and no extra names on the side.
@@ -115,5 +116,34 @@ describe('One name per account (e2e)', () => {
     await as('alex').put('/api/vote/choices/old-sam', choice).expect(403);
     const done = await as('sam').put('/api/vote/choices/old-sam', choice).expect(200);
     expect(done.body.vote.winner).not.toBeNull();
+  });
+
+  it('shows an account only itself and the people it shares a group with', async () => {
+    // Sam rated the film earlier. Alex has not been added to any group.
+    const alex = await as('alex').get('/api/library').expect(200);
+    expect(alex.body.members.map((m: { name: string }) => m.name)).toEqual(['Alex']);
+    expect(alex.body.groups).toEqual([]);
+    expect(JSON.stringify(alex.body)).not.toContain('old-sam');
+    await as('alex').get(`/api/recommendations?members=old-sam`).expect(404);
+    await as('alex').post('/api/vote', { members: ['kid'] }).expect(404);
+    await as('alex').post('/api/library/groups', { name: 'Sneaky', memberIds: ['kid'] }).expect(404);
+    await as('alex').put('/api/library/groups/family', { name: 'Mine now' }).expect(404);
+    await as('alex').delete('/api/library/groups/family').expect(404);
+
+    // Sam is in the starting group, and holds its code.
+    const sam = await as('sam').get('/api/library').expect(200);
+    expect(sam.body.members.map((m: { name: string }) => m.name).sort()).toEqual(['Kid', 'Sam']);
+    const [family] = sam.body.groups;
+    expect(family).toMatchObject({ id: 'family', name: 'Family' });
+    expect(family.code).toHaveLength(12);
+
+    await as('alex').post('/api/library/groups/join', { code: 'wrong' }).expect(404);
+    const joined = await as('alex').post('/api/library/groups/join', { code: family.code }).expect(201);
+    expect(joined.body.members.map((m: { name: string }) => m.name).sort()).toEqual(['Alex', 'Kid', 'Sam']);
+    expect(joined.body.entries.find((e: { film: { id: number } }) => e.film.id === -1).ratings).toHaveProperty('old-sam');
+
+    // Now that they know each other, Alex can make a group of the two of them.
+    const made = await as('alex').post('/api/library/groups', { name: 'Us', memberIds: ['old-sam'] }).expect(201);
+    expect(made.body.groups.find((g: { name: string }) => g.name === 'Us').memberIds).toHaveLength(2);
   });
 });
