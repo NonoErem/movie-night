@@ -69,7 +69,7 @@ themselves. The watchlist is still shared. While a vote runs, its voters' names 
 
 ## 3. Find and rate films
 
-- On **Search**, type a title and click **Search**.
+- On **Search**, type a title. Results appear when you stop typing; Enter or **Search** runs it at once.
 - Click **Add to watchlist** for films you want to watch. Click again to remove it.
 - Click a star to rate a film you have seen, from 1 to 7. Your score appears beside the stars, for example 5/7.
   Click your current rating to remove it.
