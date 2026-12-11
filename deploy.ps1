@@ -38,7 +38,7 @@ if (-not (& $gcloud iam service-accounts list --project $project --filter "email
 }
 # Sign-in sessions need one permission, which no small built-in role has on its own.
 $sessionRole = "projects/$project/roles/movieNightSessions"
-if (-not (& $gcloud iam roles list --project $project --filter "name=$sessionRole" --format 'value(name)')) {
+if ((& $gcloud iam roles list --project $project --format 'value(name)') -notcontains $sessionRole) {
   Invoke-Gcloud iam roles create movieNightSessions --project $project --title 'Movie Night sessions' `
     --description 'Turns a Google sign-in into a session cookie' --permissions firebaseauth.users.createSession --stage GA --quiet | Out-Null
 }
