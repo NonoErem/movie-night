@@ -145,6 +145,8 @@ const FR_ERRORS: Record<string, string> = {
   'That group name is already used.': 'Ce nom de groupe est déjà utilisé.',
   'No group has that code.': 'Aucun groupe n’a ce code.',
   'Unknown group.': 'Groupe inconnu.',
+  'Unknown film.': 'Film inconnu.',
+  'Too many requests. Wait a little and try again.': 'Trop de demandes. Attendez un peu avant de réessayer.',
   'Choose who is watching.': 'Choisissez qui regarde.',
   'Each person chooses their own name when they sign in.': 'Chacun choisit son prénom en se connectant.',
   'No vote is running.': 'Aucun vote n’est en cours.',

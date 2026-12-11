@@ -1,4 +1,5 @@
 import { Body, Controller, Delete, Get, Param, ParseIntPipe, Post, Put, Req } from '@nestjs/common';
+import { GUESSABLE, Limited } from '../auth/rate-limit.guard.js';
 import type { LibraryView } from './library.js';
 import { LibraryService } from './library.service.js';
 
@@ -39,6 +40,7 @@ export class LibraryController {
   }
 
   /** For an account that was given a group's code. */
+  @Limited(GUESSABLE)
   @Post('groups/join')
   async joinGroup(@Req() { email }: Asker, @Body() body?: { code?: unknown }): Promise<LibraryView> {
     return this.library.view(await this.library.joinGroup(body?.code, email), email);

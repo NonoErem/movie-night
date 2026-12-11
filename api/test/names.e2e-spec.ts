@@ -146,4 +146,17 @@ describe('One name per account (e2e)', () => {
     const made = await as('alex').post('/api/library/groups', { name: 'Us', memberIds: ['old-sam'] }).expect(201);
     expect(made.body.groups.find((g: { name: string }) => g.name === 'Us').memberIds).toHaveLength(2);
   });
+
+  it('stops an account that sends too much, without stopping the others', async () => {
+    const guess = () => as('alex').post('/api/library/groups/join', { code: 'nope' });
+    let status = 404;
+    for (let i = 0; i < 12 && status === 404; i++) status = (await guess()).status;
+    expect(status).toBe(429);
+    await as('sam').post('/api/library/groups/join', { code: 'nope' }).expect(404);
+
+    let general = 200;
+    for (let i = 0; i < 320 && general === 200; i++) general = (await as('alex').get('/api/library')).status;
+    expect(general).toBe(429);
+    await as('sam').get('/api/library').expect(200);
+  }, 30_000);
 });

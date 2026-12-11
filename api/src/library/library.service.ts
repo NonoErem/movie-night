@@ -8,6 +8,7 @@ import {
 } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
 import type { Film } from '../films/film.js';
+import { FilmsService } from '../films/films.service.js';
 import {
   MAX_GROUPS,
   MAX_NOTE_LENGTH,
@@ -36,7 +37,10 @@ const POSTER = /^https:\/\/image\.tmdb\.org\/t\/p\/w342\/[\w-]+\.(jpg|png)$/;
 
 @Injectable()
 export class LibraryService {
-  constructor(private readonly store: LibraryStore) {}
+  constructor(
+    private readonly store: LibraryStore,
+    private readonly films: FilmsService,
+  ) {}
 
   get(): Promise<Library> {
     return this.store.read();
@@ -295,20 +299,29 @@ export class LibraryService {
     });
   }
 
-  private updateEntry(
+  /**
+   * With a film database, what a browser says about a film is never saved: a film already in the
+   * library stays as it is, and a new one is fetched by its id.
+   */
+  private async updateEntry(
     filmId: number,
     film: unknown,
     change: (entry: LibraryEntry, library: Library) => void,
   ): Promise<Library> {
     const checked = this.checkFilm(filmId, film);
+    const saved = (await this.store.read()).entries.find((e) => e.film.id === filmId)?.film;
+    const trusted = process.env.TMDB_READ_TOKEN ? (saved ?? (await this.films.verified(filmId))) : null;
+
     return this.save((library) => {
       const existing = library.entries.find((e) => e.film.id === filmId);
-      const entry = existing ?? { film: checked, onWatchlist: false, ratings: {} };
+      const entry = existing ?? { film: trusted ?? checked, onWatchlist: false, ratings: {} };
 
       change(entry, library);
-      // A request without a poster does not remove the one already saved.
-      const { posterUrl } = entry.film;
-      entry.film = { ...(posterUrl && { posterUrl }), ...checked };
+      if (!trusted) {
+        // A request without a poster does not remove the one already saved.
+        const { posterUrl } = entry.film;
+        entry.film = { ...(posterUrl && { posterUrl }), ...checked };
+      }
 
       // Keep only films somebody still cares about.
       const keep = entry.onWatchlist || Object.keys(entry.ratings).length > 0 || !!entry.notes;

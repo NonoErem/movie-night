@@ -1,4 +1,5 @@
 import { Controller, Get, Query, Req } from '@nestjs/common';
+import { COSTLY, Limited } from '../auth/rate-limit.guard.js';
 import { LibraryService } from '../library/library.service.js';
 import type { Recommendations } from './recommend.js';
 import { RecommendationsService } from './recommendations.service.js';
@@ -11,6 +12,7 @@ export class RecommendationsController {
   ) {}
 
   /** GET /api/recommendations?members=id1,id2 (add &method=genres to leave Gemini out) */
+  @Limited(COSTLY)
   @Get()
   async get(
     @Req() { email }: { email?: string },
