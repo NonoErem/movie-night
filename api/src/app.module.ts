@@ -4,6 +4,7 @@ import { AccessService } from './auth/access.service.js';
 import { AuthGuard } from './auth/auth.guard.js';
 import { ConfigController } from './auth/config.controller.js';
 import { JoinController } from './auth/join.controller.js';
+import { RateLimitGuard } from './auth/rate-limit.guard.js';
 import { TokenVerifier } from './auth/token-verifier.js';
 import { EmbeddingsService } from './embeddings/embeddings.service.js';
 import { FilmsController } from './films/films.controller.js';
@@ -19,6 +20,6 @@ import { VoteService } from './vote/vote.service.js';
 
 @Module({
   controllers: [JoinController, ConfigController, FilmsController, LibraryController, RecommendationsController, VoteController],
-  providers: [{ provide: APP_GUARD, useClass: AuthGuard }, TokenVerifier, AccessService, EmbeddingsService, FilmsService, LibraryService, ...storageProviders, RecommendationsService, TasteService, VoteService],
+  providers: [{ provide: APP_GUARD, useClass: AuthGuard }, { provide: APP_GUARD, useClass: RateLimitGuard }, TokenVerifier, AccessService, EmbeddingsService, FilmsService, LibraryService, ...storageProviders, RecommendationsService, TasteService, VoteService],
 })
 export class AppModule {}

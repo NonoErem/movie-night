@@ -1,4 +1,4 @@
-import { BadGatewayException, Injectable } from '@nestjs/common';
+import { BadGatewayException, Injectable, NotFoundException } from '@nestjs/common';
 import { TRANSLATIONS, type Film, type FilmSearchResult, type FilmTranslation, type TranslationLanguage } from './film.js';
 import { SAMPLE_FILMS } from './sample-films.js';
 import { genreIds, genreNames } from './tmdb-genres.js';
@@ -37,6 +37,15 @@ async function fetchRetrying(url: URL, token: string): Promise<Response | null> 
   return null;
 }
 
+const toFilm = (movie: TmdbMovie): Film => ({
+  id: movie.id,
+  title: movie.title,
+  year: movie.release_date ? Number(movie.release_date.slice(0, 4)) : null,
+  overview: movie.overview,
+  genres: genreNames(movie.genre_ids ?? []),
+  ...(movie.poster_path && { posterUrl: POSTER_BASE + movie.poster_path }),
+});
+
 @Injectable()
 export class FilmsService {
   private readonly translated = new Map<string, FilmTranslation>();
@@ -55,6 +64,28 @@ export class FilmsService {
 
     // TMDB has no "list everything" search, so an empty query returns nothing.
     return { source: 'tmdb', films: q ? await this.searchTmdb(q, token) : [] };
+  }
+
+  /**
+   * A film as the film database describes it, so nobody can save a made-up one. Sample films
+   * have negative ids. Null without a token: there is nothing to check against.
+   */
+  async verified(id: number): Promise<Film | null> {
+    const token = process.env.TMDB_READ_TOKEN;
+    if (!token) return null;
+    const sample = SAMPLE_FILMS.find((film) => film.id === id);
+    if (sample) return sample;
+    if (!Number.isSafeInteger(id) || id <= 0) throw new NotFoundException('Unknown film.');
+
+    const url = new URL(`https://api.themoviedb.org/3/movie/${id}`);
+    url.searchParams.set('language', 'en-US');
+    const response = await fetchRetrying(url, token);
+    if (response?.status === 404) throw new NotFoundException('Unknown film.');
+    if (!response?.ok) throw new BadGatewayException('The film database is not responding.');
+
+    // A single film lists its genres in full, where search results only give their ids.
+    const movie = (await response.json()) as TmdbMovie & { genres?: { id: number }[] };
+    return toFilm({ ...movie, genre_ids: movie.genres?.map((genre) => genre.id) });
   }
 
   /** Films to suggest from: popular ones in the given genres, or the samples without a token. */
@@ -139,13 +170,6 @@ export class FilmsService {
     }
 
     const body = (await response.json()) as { results: TmdbMovie[] };
-    return body.results.map((movie) => ({
-      id: movie.id,
-      title: movie.title,
-      year: movie.release_date ? Number(movie.release_date.slice(0, 4)) : null,
-      overview: movie.overview,
-      genres: genreNames(movie.genre_ids ?? []),
-      ...(movie.poster_path && { posterUrl: POSTER_BASE + movie.poster_path }),
-    }));
+    return body.results.map(toFilm);
   }
 }

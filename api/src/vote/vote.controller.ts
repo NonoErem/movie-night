@@ -1,5 +1,6 @@
 import { Body, Controller, Delete, Get, Param, Post, Put, Req, Sse, type MessageEvent } from '@nestjs/common';
 import { interval, map, merge, type Observable } from 'rxjs';
+import { COSTLY, Limited } from '../auth/rate-limit.guard.js';
 import { LibraryService } from '../library/library.service.js';
 import { VoteService, type VoteState } from './vote.service.js';
 
@@ -27,6 +28,7 @@ export class VoteController {
     );
   }
 
+  @Limited(COSTLY)
   @Post()
   async start(
     @Req() { email }: { email?: string },

@@ -229,7 +229,13 @@ The API trusts nothing a browser sends; `maxlength` in the pages is only a court
   rating from 1 to 7 and a short line of text, for films that were asked about.
 - **Browser headers** come from `security-headers.ts` (no framing by other sites, no type guessing). There is no
   content policy for scripts yet.
-- **Not covered:** there is no rate limit, and the film details a browser sends are not checked against TMDB.
+- **Film details come from TMDB**, not from the browser (`FilmsService.verified`). A new film is fetched by its id and a
+  saved one is never overwritten; if TMDB is down, a new film cannot be added. Without a TMDB token there is nothing to
+  check against, so the browser's copy is used.
+- **Rate limits** (`rate-limit.guard.ts`), per signed-in account: 300 requests a minute; suggestions and starting a
+  vote 30 a minute and 300 an hour; invite and group codes 10 every 10 minutes. Over that, the API answers 429.
+- **Not covered:** the counts live in memory, so a restart resets them, and requests without sign-in are refused but not
+  counted. Keep a budget alert.
 
 ## How suggestions are scored
 
