@@ -3,6 +3,7 @@ import { NestFactory } from '@nestjs/core';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { AppModule } from './app.module.js';
 import { serveAuthPages } from './auth/auth-pages.js';
+import { securityHeaders } from './security-headers.js';
 import { serveWeb } from './serve-web.js';
 
 if (existsSync('.env')) {
@@ -11,6 +12,7 @@ if (existsSync('.env')) {
 
 async function bootstrap() {
   const app = await NestFactory.create<NestExpressApplication>(AppModule);
+  securityHeaders(app);
   serveAuthPages(app);
   serveWeb(app);
   app.setGlobalPrefix('api');

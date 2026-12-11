@@ -4,6 +4,7 @@ import {
   ForbiddenException,
   Injectable,
   NotFoundException,
+  PayloadTooLargeException,
 } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
 import type { Film } from '../films/film.js';
@@ -18,6 +19,16 @@ import {
 } from './library.js';
 import { signInSettings } from '../auth/sign-in.settings.js';
 import { LibraryStore } from './library.store.js';
+
+/**
+ * The whole library is one Firestore document, which holds 1 MiB at most. Past that nobody could save
+ * anything, so stop well before it.
+ */
+const MAX_LIBRARY_BYTES = 700_000;
+const size = (library: Library) => Buffer.byteLength(JSON.stringify(library));
+
+/** Control characters, and the invisible ones that reorder or hide text. */
+const HIDDEN = /[\p{Cc}\u200B\u200E\u200F\u202A-\u202E\u2066-\u2069\uFEFF]/u;
 
 const newCode = () => randomUUID().replaceAll('-', '').slice(0, 12);
 
@@ -40,7 +51,7 @@ export class LibraryService {
     const settings = signInSettings();
     const missing = !library.groups || library.groups.some((g) => !g.code);
     if (!email || !settings || !missing) return library;
-    return this.store.update((current) => {
+    return this.save((current) => {
       const { owners = {} } = current;
       const invited = new Set(Object.entries(owners).filter(([e]) => !settings.allowed.has(e)).map(([, id]) => id));
       current.groups ??= [{ id: 'family', name: 'Family', memberIds: current.members.filter((m) => !invited.has(m.id)).map((m) => m.id) }];
@@ -105,7 +116,7 @@ export class LibraryService {
       throw new ForbiddenException('Each person chooses their own name when they sign in.');
     }
     const trimmed = this.checkName(name);
-    return this.store.update((library) => {
+    return this.save((library) => {
       const group = typeof groupId === 'string' ? this.findGroup(library, groupId) : undefined;
       const id = this.newMember(library, trimmed);
       group?.memberIds.push(id);
@@ -115,7 +126,7 @@ export class LibraryService {
   /** With sign-in, you are in the groups you make, and can only add people you can see. */
   createGroup(name: unknown, memberIds: unknown, email?: string): Promise<Library> {
     const trimmed = this.checkName(name);
-    return this.store.update((library) => {
+    return this.save((library) => {
       const groups = (library.groups ??= []);
       if (groups.length >= MAX_GROUPS) throw new ConflictException(`There can be ${MAX_GROUPS} groups at most.`);
       this.checkGroupName(library, trimmed);
@@ -127,7 +138,7 @@ export class LibraryService {
   /** Renames a group, changes who is in it, or both. */
   updateGroup(groupId: string, name: unknown, memberIds: unknown, email?: string): Promise<Library> {
     const trimmed = name === undefined ? undefined : this.checkName(name);
-    return this.store.update((library) => {
+    return this.save((library) => {
       const group = this.findGroup(library, groupId, email);
       if (trimmed !== undefined) {
         this.checkGroupName(library, trimmed, group);
@@ -138,7 +149,7 @@ export class LibraryService {
   }
 
   deleteGroup(groupId: string, email?: string): Promise<Library> {
-    return this.store.update((library) => {
+    return this.save((library) => {
       this.findGroup(library, groupId, email);
       library.groups = library.groups?.filter((g) => g.id !== groupId);
     });
@@ -147,7 +158,7 @@ export class LibraryService {
   /** Puts an account's person into the group that has this code. */
   joinGroup(code: unknown, email?: string): Promise<Library> {
     if (!email) throw new BadRequestException('Sign-in is off.');
-    return this.store.update((library) => {
+    return this.save((library) => {
       const mine = library.owners?.[email];
       if (!mine) throw new BadRequestException('Choose your name first.');
       const group = typeof code === 'string' && code ? library.groups?.find((g) => g.code === code.trim()) : undefined;
@@ -186,7 +197,7 @@ export class LibraryService {
   claim(email: string | undefined, memberId: unknown, name: unknown): Promise<Library> {
     if (!email) throw new BadRequestException('Sign-in is off.');
     const trimmed = memberId === undefined ? this.checkName(name) : '';
-    return this.store.update((library) => {
+    return this.save((library) => {
       const owners = (library.owners ??= {});
       if (owners[email]) throw new ConflictException('You already have a name.');
       if (memberId === undefined) {
@@ -204,10 +215,25 @@ export class LibraryService {
     });
   }
 
+  /** Saves a change, unless it makes a full library even bigger. Removing always works. */
+  private save(change: (library: Library) => void): Promise<Library> {
+    return this.store.update((library) => {
+      const before = size(library);
+      change(library);
+      const after = size(library);
+      if (after > MAX_LIBRARY_BYTES && after > before) {
+        throw new PayloadTooLargeException('The library is full. Remove some films or notes first.');
+      }
+    });
+  }
+
   private checkName(name: unknown): string {
     const trimmed = typeof name === 'string' ? name.trim() : '';
     if (!trimmed || trimmed.length > 30) {
       throw new BadRequestException('A name needs 1 to 30 characters.');
+    }
+    if (HIDDEN.test(trimmed)) {
+      throw new BadRequestException('A name cannot contain line breaks or invisible characters.');
     }
     return trimmed;
   }
@@ -275,7 +301,7 @@ export class LibraryService {
     change: (entry: LibraryEntry, library: Library) => void,
   ): Promise<Library> {
     const checked = this.checkFilm(filmId, film);
-    return this.store.update((library) => {
+    return this.save((library) => {
       const existing = library.entries.find((e) => e.film.id === filmId);
       const entry = existing ?? { film: checked, onWatchlist: false, ratings: {} };
 
@@ -300,7 +326,7 @@ export class LibraryService {
       film.id !== filmId ||
       typeof film.title !== 'string' || !film.title || film.title.length > 300 ||
       typeof film.overview !== 'string' || film.overview.length > 2000 ||
-      !(film.year === null || Number.isInteger(film.year)) ||
+      !(film.year === null || (Number.isInteger(film.year) && film.year! >= 1870 && film.year! <= 2200)) ||
       !Array.isArray(film.genres) || film.genres.length > 20 ||
       !film.genres.every((g) => typeof g === 'string' && g.length <= 40)
     ) {
