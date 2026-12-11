@@ -36,7 +36,13 @@ if (-not (& $gcloud iam service-accounts list --project $project --filter "email
   Invoke-Gcloud iam service-accounts create $service --display-name 'Movie Night' --project $project
   Start-Sleep -Seconds 15
 }
-foreach ($role in 'roles/datastore.user', 'roles/aiplatform.user') {
+# Sign-in sessions need one permission, which no small built-in role has on its own.
+$sessionRole = "projects/$project/roles/movieNightSessions"
+if (-not (& $gcloud iam roles list --project $project --filter "name=$sessionRole" --format 'value(name)')) {
+  Invoke-Gcloud iam roles create movieNightSessions --project $project --title 'Movie Night sessions' `
+    --description 'Turns a Google sign-in into a session cookie' --permissions firebaseauth.users.createSession --stage GA --quiet | Out-Null
+}
+foreach ($role in 'roles/datastore.user', 'roles/aiplatform.user', $sessionRole) {
   Invoke-Gcloud projects add-iam-policy-binding $project --member "serviceAccount:$account" --role $role --condition None --quiet | Out-Null
 }
 

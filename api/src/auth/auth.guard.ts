@@ -9,6 +9,7 @@ import {
 } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
 import { AccessService } from './access.service.js';
+import { readCookie, sessionCookieName } from './session-cookie.js';
 import { signInSettings } from './sign-in.settings.js';
 import { TokenVerifier } from './token-verifier.js';
 
@@ -34,12 +35,11 @@ export class AuthGuard implements CanActivate {
   async canActivate(context: ExecutionContext): Promise<boolean> {
     if (!this.settings || this.reflector.get<boolean>(PUBLIC, context.getHandler())) return true;
 
-    const request = context.switchToHttp().getRequest<{ headers: { authorization?: string }; email?: string }>();
-    const header = request.headers.authorization;
-    const token = header?.startsWith('Bearer ') ? header.slice(7) : '';
-    const user = token
-      ? await this.tokens.verify(token, this.settings.projectId).catch((error: Error) => {
-          this.logger.warn(`Sign-in token rejected: ${error.message}`);
+    const request = context.switchToHttp().getRequest<{ headers: { cookie?: string }; email?: string }>();
+    const session = readCookie(request.headers.cookie, sessionCookieName());
+    const user = session
+      ? await this.tokens.verifySession(session, this.settings.projectId).catch((error: Error) => {
+          this.logger.warn(`Session rejected: ${error.message}`);
           return null;
         })
       : null;

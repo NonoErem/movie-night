@@ -82,6 +82,14 @@ describe('Hostile input (e2e)', () => {
     expect(res.headers['x-powered-by']).toBeUndefined();
   });
 
+  it('lets only our own scripts run', async () => {
+    const res = await http().get('/api/library').expect(200);
+    const policy = res.headers['content-security-policy'];
+    expect(policy).toContain("script-src 'self' https://apis.google.com;");
+    expect(policy).toContain("default-src 'self'");
+    expect(policy).not.toMatch(/script-src[^;]*unsafe/);
+  });
+
   it('stops the library before it outgrows its document, and still lets you remove', async () => {
     let id = -100;
     let status = 200;
