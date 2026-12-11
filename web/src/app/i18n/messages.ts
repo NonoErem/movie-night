@@ -138,6 +138,13 @@ const FR_GENRES: Record<string, string> = {
 
 const FR_ERRORS: Record<string, string> = {
   'A name needs 1 to 30 characters.': 'Un prénom doit contenir de 1 à 30 caractères.',
+  'A name cannot contain line breaks or invisible characters.':
+    'Un nom ne peut pas contenir de retours à la ligne ni de caractères invisibles.',
+  'The library is full. Remove some films or notes first.':
+    'La bibliothèque est pleine. Retirez d’abord des films ou des commentaires.',
+  'That group name is already used.': 'Ce nom de groupe est déjà utilisé.',
+  'No group has that code.': 'Aucun groupe n’a ce code.',
+  'Unknown group.': 'Groupe inconnu.',
   'Choose who is watching.': 'Choisissez qui regarde.',
   'Each person chooses their own name when they sign in.': 'Chacun choisit son prénom en se connectant.',
   'No vote is running.': 'Aucun vote n’est en cours.',

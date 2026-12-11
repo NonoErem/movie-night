@@ -208,6 +208,29 @@ checked again until it reconnects.
 
 The `apiKey` in `/api/config` identifies the project. It is not a password.
 
+## Input limits and injection
+
+The API trusts nothing a browser sends; `maxlength` in the pages is only a courtesy.
+
+| Input | Limit |
+|---|---|
+| Person and group names | 1 to 30 characters, no line breaks, control or text-reordering characters |
+| Notes | 300 characters |
+| Film sent with a save | title 300, summary 2000, 20 genres of 40, year 1870 to 2200, posters from TMDB only |
+| Search | cut to 100 characters |
+| Request body | 100 KB (Express default); the open sign-in route `/__/`, 64 KB |
+| Whole library | 700 KB, because it is one Firestore document (1 MiB). Removing always works |
+
+- **No query language to inject into.** Data is one JSON document; ids from the address are looked up in lists before
+  they are used as keys.
+- **No HTML injection.** Angular shows every value as text. Do not add `innerHTML` or `bypassSecurityTrust...`.
+- **Addresses for other services** are built with `URL.searchParams`, numbers, or fixed hosts.
+- **Prompt injection** cannot be ruled out: film titles, summaries and notes reach Gemini. Its answer can only be a
+  rating from 1 to 7 and a short line of text, for films that were asked about.
+- **Browser headers** come from `security-headers.ts` (no framing by other sites, no type guessing). There is no
+  content policy for scripts yet.
+- **Not covered:** there is no rate limit, and the film details a browser sends are not checked against TMDB.
+
 ## How suggestions are scored
 
 The code is in `api/src/recommendations/recommend.ts`. Candidates are the watchlist, plus films no viewer has

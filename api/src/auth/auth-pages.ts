@@ -2,6 +2,9 @@ import type { NestExpressApplication } from '@nestjs/platform-express';
 import type { NextFunction, Request, Response } from 'express';
 import { signInSettings } from './sign-in.settings.js';
 
+/** Sign-in forms are tiny. This route is open to anyone, so it must not hold whatever it is sent. */
+const MAX_BODY_BYTES = 64 * 1024;
+
 /**
  * Shows Firebase's sign-in pages (/__/...) from the app's own address. Phone browsers
  * keep storage apart per site, so sign-in on a second address loses track of itself.
@@ -21,7 +24,17 @@ export function serveAuthPages(app: NestExpressApplication, env = process.env): 
     }
     try {
       const chunks: Buffer[] = [];
-      if (request.method === 'POST') for await (const chunk of request) chunks.push(chunk as Buffer);
+      if (request.method === 'POST') {
+        let received = 0;
+        for await (const chunk of request) {
+          received += (chunk as Buffer).length;
+          if (received > MAX_BODY_BYTES) {
+            response.status(413).set('Connection', 'close').send('Too large.');
+            return;
+          }
+          chunks.push(chunk as Buffer);
+        }
+      }
       const type = request.headers['content-type'];
       const reply = await fetch(upstream + request.originalUrl, {
         method: request.method,
