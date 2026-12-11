@@ -1,14 +1,13 @@
-import { HttpClient, provideHttpClient, withInterceptors } from '@angular/common/http';
+import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { vi } from 'vitest';
 import { App } from '../app';
-import { authInterceptor } from './auth.interceptor';
 import { AuthService, AuthState } from './auth.service';
+import { FirebaseOptions } from 'firebase/app';
 import { forgetInvite, pendingInvite, rememberInvite } from './invite';
-import { TokenStream } from './token-stream';
 
 const fakeAuth = (state: AuthState) => ({
   state: signal(state),
@@ -17,14 +16,13 @@ const fakeAuth = (state: AuthState) => ({
   init: vi.fn(),
   signIn: vi.fn(),
   signOut: vi.fn(),
-  token: async () => 'secret-token',
 });
 
 function setUp(auth: ReturnType<typeof fakeAuth>) {
   TestBed.configureTestingModule({
     providers: [
       provideRouter([]),
-      provideHttpClient(withInterceptors([authInterceptor])),
+      provideHttpClient(),
       provideHttpClientTesting(),
       { provide: AuthService, useValue: auth },
     ],
@@ -48,8 +46,7 @@ describe('App with sign-in', () => {
     auth.state.set('signed-in');
     await fixture.whenStable();
     expect(element.querySelector('nav')).not.toBeNull();
-    const request = http.expectOne('/api/library');
-    expect(request.request.headers.get('Authorization')).toBe('Bearer secret-token');
+    http.expectOne('/api/library');
   });
 
   it('opens straight away when the API asks for no sign-in', async () => {
@@ -58,14 +55,9 @@ describe('App with sign-in', () => {
     await fixture.whenStable();
 
     expect(fixture.nativeElement.querySelector('nav')).not.toBeNull();
-    expect(http.expectOne('/api/library').request.headers.has('Authorization')).toBe(false);
+    http.expectOne('/api/library');
   });
 
-  it('never sends the token to another site', () => {
-    const http = setUp(fakeAuth('signed-in'));
-    TestBed.inject(HttpClient).get('https://example.com/api/').subscribe();
-    expect(http.expectOne('https://example.com/api/').request.headers.has('Authorization')).toBe(false);
-  });
 });
 
 describe('Choosing a name', () => {
@@ -96,32 +88,6 @@ describe('Choosing a name', () => {
   });
 });
 
-describe('TokenStream', () => {
-  afterEach(() => vi.unstubAllGlobals());
-
-  it('sends the token and reads messages and pings, even split in pieces', async () => {
-    const pieces = ['id: 1\ndata: {"vo', 'te":null}\n\nevent: ping\nid: 2\ndata: \n\n'];
-    const body = new ReadableStream({
-      start(controller) {
-        pieces.forEach((piece) => controller.enqueue(new TextEncoder().encode(piece)));
-        controller.close();
-      },
-    });
-    const fetched = vi.fn().mockResolvedValue(new Response(body));
-    vi.stubGlobal('fetch', fetched);
-
-    const stream = new TokenStream('/api/vote/events', async () => 'secret-token');
-    const messages: string[] = [];
-    const ping = vi.fn();
-    stream.onmessage = (event) => messages.push(event.data);
-    stream.addEventListener('ping', ping);
-
-    await vi.waitFor(() => expect(ping).toHaveBeenCalledTimes(1));
-    expect(messages).toEqual(['{"vote":null}']);
-    expect(fetched.mock.calls[0][1].headers.Authorization).toBe('Bearer secret-token');
-  });
-});
-
 describe('Invite link', () => {
   afterEach(() => forgetInvite());
 
@@ -129,5 +95,56 @@ describe('Invite link', () => {
     rememberInvite('#invite=abc123');
     rememberInvite('');
     expect(pendingInvite()).toBe('abc123');
+  });
+});
+
+const firebase = vi.hoisted(() => ({
+  signOut: vi.fn(async () => undefined),
+  signInWithPopup: vi.fn(async () => ({ user: { getIdToken: async () => 'google-token' } })),
+  setPersistence: vi.fn(async () => undefined),
+}));
+vi.mock('firebase/app', () => ({ initializeApp: () => ({}) }));
+vi.mock('firebase/auth', () => ({
+  getAuth: () => ({}),
+  GoogleAuthProvider: class {},
+  inMemoryPersistence: 'memory',
+  ...firebase,
+}));
+
+describe('AuthService', () => {
+  const options: FirebaseOptions = { apiKey: 'k', authDomain: 'a', projectId: 'p' };
+
+  it('starts a session from the Google token, then forgets the token', async () => {
+    TestBed.configureTestingModule({ providers: [provideHttpClient(), provideHttpClientTesting()] });
+    const http = TestBed.inject(HttpTestingController);
+    const auth = TestBed.inject(AuthService);
+
+    auth.init();
+    http.expectOne('/api/config').flush({ firebase: options });
+    // Not signed in yet: the API has no cookie to go by.
+    (await vi.waitFor(() => http.expectOne('/api/session'))).flush({}, { status: 401, statusText: 'Unauthorized' });
+    expect(auth.state()).toBe('signed-out');
+    expect(firebase.setPersistence).toHaveBeenCalledWith(expect.anything(), 'memory');
+
+    const signedIn = auth.signIn();
+    const start = await vi.waitFor(() => http.expectOne({ method: 'POST', url: '/api/session' }));
+    expect(start.request.body).toEqual({ idToken: 'google-token' });
+    start.flush({ email: 'sam@example.com' });
+    await signedIn;
+
+    expect(firebase.signOut).toHaveBeenCalled();
+    expect(auth.state()).toBe('signed-in');
+    expect(auth.email()).toBe('sam@example.com');
+  });
+
+  it('is signed in at once when the browser already has a session', async () => {
+    TestBed.configureTestingModule({ providers: [provideHttpClient(), provideHttpClientTesting()] });
+    const http = TestBed.inject(HttpTestingController);
+    const auth = TestBed.inject(AuthService);
+
+    auth.init();
+    http.expectOne('/api/config').flush({ firebase: options });
+    (await vi.waitFor(() => http.expectOne('/api/session'))).flush({ email: 'sam@example.com' });
+    await vi.waitFor(() => expect(auth.state()).toBe('signed-in'));
   });
 });

@@ -31,8 +31,11 @@ api/src/
   app.module.ts              Registers controllers and providers
   auth/
     sign-in.settings.ts      Reads the sign-in settings
-    auth.guard.ts            Checks every request; @Public() opts a route out
-    token-verifier.ts        Asks firebase-admin whether a token is genuine
+    auth.guard.ts            Checks the session cookie on every request; @Public() opts a route out
+    same-origin.guard.ts     Refuses changes sent from other sites
+    session.controller.ts    POST, GET and DELETE /api/session: start, check and end a session
+    session-cookie.ts        The cookie's name and settings
+    token-verifier.ts        firebase-admin: checks Google's token, makes and checks session cookies
     config.controller.ts     GET /api/config
     access.service.ts        Who may use the app, and joining
     access.store.ts          Saves who joined, in a file or Firestore
@@ -71,7 +74,7 @@ api/test/                    End-to-end tests
 web/src/app/
   app.ts, app.html           Header, navigation, member picker
   app.routes.ts              The three pages
-  auth/                      Sign-in, the token interceptor and the event stream that carries it
+  auth/                      Sign-in and the invite link
   films/                     Search page, Film type and the poster component
   i18n/                      The words in each language, and translated film text
   library/
@@ -188,10 +191,25 @@ switch while running.
 
 It is on when `FIREBASE_API_KEY` is set. With `NODE_ENV=production` the API refuses to start without it.
 
-1. The web app asks `/api/config` and, if needed, signs in with Firebase (a Google popup).
-2. An interceptor adds the Firebase ID token to each call to `/api/`.
-3. `AuthGuard` verifies the token, then asks `AccessService` whether the verified email is in
-   `ALLOWED_EMAILS` or has joined.
+1. The web app asks `/api/config`, then `GET /api/session`. A 401 shows the sign-in button.
+2. Signing in opens Google's popup. The page sends the Firebase ID token once to `POST /api/session`,
+   which checks it and answers with a session cookie made by Firebase (`createSessionCookie`, 14 days).
+   The page then signs out of Firebase, whose storage is set to memory only: no token stays in the browser.
+3. The browser sends the cookie with every call by itself. `AuthGuard` checks it (`verifySessionCookie`),
+   then asks `AccessService` whether the verified email is in `ALLOWED_EMAILS` or has joined.
+4. Signing out calls `DELETE /api/session`, which clears the cookie.
+
+**Why a cookie.** It is `HttpOnly`, so a script slipped into the page cannot read it, unlike a token kept by
+JavaScript. It is `SameSite=Strict`, and online named `__Host-session`, which forces `Secure`, no `Domain`
+and `Path=/`. The live vote stream is a plain `EventSource`, which sends the cookie itself.
+
+**Cross-site requests.** A browser sends cookies whoever asks, so `SameOriginGuard` refuses any change
+(not GET) whose `Origin` is another address or whose `Sec-Fetch-Site` is not `same-origin`. `SameSite=Strict`
+already stops these; the guard is a second lock.
+
+**Limits.** A session cannot be renewed without Google: after 14 days the person signs in again. Signing out
+clears the cookie on that device, but a copy taken earlier would work until it expires. Making the cookie needs
+the custom role `movieNightSessions` (`firebaseauth.users.createSession`), which `deploy.ps1` creates.
 
 **One name per account.** The library holds `owners`, an email to member id map. `LibraryService.view()`
 removes it before anything is sent to a browser, replacing it with `me` and `claimed`. Ratings and votes
@@ -202,9 +220,7 @@ After sign-in the app sends it to `POST /api/join`, the one route open to any ve
 (`@SignedInOnly()`). `AccessStore` saves who joined, with a limit of 10 people in all (`MAX_PEOPLE` in
 `sign-in.settings.ts`).
 
-The browser's `EventSource` cannot send headers, so signed-in users get `TokenStream`, a small
-replacement built on `fetch`. The token is never put in a URL. A stream already open is not
-checked again until it reconnects.
+A vote stream already open is not checked again until it reconnects.
 
 The `apiKey` in `/api/config` identifies the project. It is not a password.
 
@@ -230,8 +246,11 @@ The API trusts nothing a browser sends; `maxlength` in the pages is only a court
 - **Addresses for other services** are built with `URL.searchParams`, numbers, or fixed hosts.
 - **Prompt injection** cannot be ruled out: film titles, summaries and notes reach Gemini. Its answer can only be a
   rating from 1 to 7 and a short line of text, for films that were asked about.
-- **Browser headers** come from `security-headers.ts` (no framing by other sites, no type guessing). There is no
-  content policy for scripts yet.
+- **Browser headers** come from `security-headers.ts`: no framing by other sites, no type guessing, and a content
+  policy that runs only our own scripts and Google's sign-in script (`apis.google.com`). An injected script is
+  refused by the browser. Styles allow `'unsafe-inline'`, as Angular writes component styles into the page, so
+  `inlineCritical` is off in `angular.json` (it adds an inline `onload`). Google's sign-in pages under `/__/` have
+  inline scripts of their own, so they only get the framing rules.
 - **Film details come from TMDB**, not from the browser (`FilmsService.verified`). A new film is fetched by its id and a
   saved one is never overwritten; if TMDB is down, a new film cannot be added. Without a TMDB token there is nothing to
   check against, so the browser's copy is used.

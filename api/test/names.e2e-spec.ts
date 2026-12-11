@@ -17,7 +17,7 @@ describe('One name per account (e2e)', () => {
 
   const as = (who: string) => {
     const agent = request(app.getHttpServer());
-    const auth = (test: request.Test) => test.set('Authorization', `Bearer ${who}`);
+    const auth = (test: request.Test) => test.set('Cookie', `session=${who}`);
     return {
       get: (path: string) => auth(agent.get(path)),
       post: (path: string, body: object) => auth(agent.post(path)).send(body),
@@ -45,7 +45,7 @@ describe('One name per account (e2e)', () => {
     vi.stubEnv('ALLOWED_EMAILS', 'sam@example.com,alex@example.com');
     const moduleRef = await Test.createTestingModule({ imports: [AppModule] })
       .overrideProvider(TokenVerifier)
-      .useValue({ verify: async (who: string) => ({ email: `${who}@example.com`, email_verified: true }) })
+      .useValue({ verifySession: async (who: string) => ({ email: `${who}@example.com`, email_verified: true }) })
       .overrideProvider((await import('../src/embeddings/embeddings.service.js')).EmbeddingsService)
       .useValue({ vectors: async () => new Map() })
       .overrideProvider((await import('../src/taste/taste.service.js')).TasteService)
