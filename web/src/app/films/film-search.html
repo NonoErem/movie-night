@@ -2,7 +2,14 @@
   <h2>{{ i18n.text().searchHeading }}</h2>
 
   <form (submit)="search($event, box.value)">
-    <input #box type="search" maxlength="100" [attr.aria-label]="i18n.text().filmTitle" [placeholder]="i18n.text().filmTitle" />
+    <input
+      #box
+      type="search"
+      maxlength="100"
+      [attr.aria-label]="i18n.text().filmTitle"
+      [placeholder]="i18n.text().filmTitle"
+      (input)="type(box.value)"
+    />
     <button type="submit">{{ i18n.text().search }}</button>
   </form>
 
