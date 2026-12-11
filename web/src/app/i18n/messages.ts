@@ -146,6 +146,7 @@ const FR_ERRORS: Record<string, string> = {
   'No group has that code.': 'Aucun groupe n’a ce code.',
   'Unknown group.': 'Groupe inconnu.',
   'Unknown film.': 'Film inconnu.',
+  'Search is limited to 100 characters.': 'La recherche est limitée à 100 caractères.',
   'Too many requests. Wait a little and try again.': 'Trop de demandes. Attendez un peu avant de réessayer.',
   'Choose who is watching.': 'Choisissez qui regarde.',
   'Each person chooses their own name when they sign in.': 'Chacun choisit son prénom en se connectant.',

@@ -50,4 +50,16 @@ describe('FilmSearch live search', () => {
     wait(500);
     http.expectNone(() => true);
   });
+
+  it('says why a search that is too long was refused', async () => {
+    localStorage.setItem('movie-night.language', 'en');
+    type('a'.repeat(200));
+    wait(500);
+    const request = http.expectOne((r) => r.url.startsWith('/api/films?q=a'));
+    vi.useRealTimers();
+    request.flush('', { status: 431, statusText: 'Too long' });
+    await fixture.whenStable();
+
+    expect(fixture.nativeElement.textContent).toContain('Search is limited to 100 characters.');
+  });
 });

@@ -217,10 +217,13 @@ The API trusts nothing a browser sends; `maxlength` in the pages is only a court
 | Person and group names | 1 to 30 characters, no line breaks, control or text-reordering characters |
 | Notes | 300 characters |
 | Film sent with a save | title 300, summary 2000, 20 genres of 40, year 1870 to 2200, posters from TMDB only |
-| Search | cut to 100 characters |
+| Search | 100 characters, refused above |
 | Request body | 100 KB (Express default); the open sign-in route `/__/`, 64 KB |
 | Whole library | 700 KB, because it is one Firestore document (1 MiB). Removing always works |
 
+- **Errors are JSON** with a `message`. Node refuses addresses over 16 KB before Nest sees them, so
+  `request-errors.ts` writes that answer. Online, Google refuses addresses over about 64 KB with its own HTML page
+  before they reach the app.
 - **No query language to inject into.** Data is one JSON document; ids from the address are looked up in lists before
   they are used as keys.
 - **No HTML injection.** Angular shows every value as text. Do not add `innerHTML` or `bypassSecurityTrust...`.
