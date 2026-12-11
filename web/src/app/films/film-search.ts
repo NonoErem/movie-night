@@ -28,11 +28,14 @@ export class FilmSearch {
   );
 
   /** The API answers 502 when it is running but the film database is not. */
-  protected readonly errorMessage = computed(() =>
-    (this.results.error() as HttpErrorResponse | undefined)?.status === 502
-      ? this.i18n.text().databaseDown
-      : this.i18n.text().searchFailed,
-  );
+  protected readonly errorMessage = computed(() => {
+    const text = this.i18n.text();
+    const status = (this.results.error() as HttpErrorResponse | undefined)?.status;
+    if (status === 502) return text.databaseDown;
+    // Only reachable by removing the box's maxlength. Very long ones are stopped before the API's own check.
+    if (status === 400 || status === 413 || status === 431) return text.error('Search is limited to 100 characters.');
+    return text.searchFailed;
+  });
 
   /** Each keystroke restarts the wait, so only the pause at the end sends a request. */
   protected type(value: string): void {

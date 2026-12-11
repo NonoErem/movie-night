@@ -7,6 +7,7 @@ import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { AppModule } from '../src/app.module.js';
 import { serveAuthPages } from '../src/auth/auth-pages.js';
+import { explainUnreadableRequests } from '../src/request-errors.js';
 import { securityHeaders } from '../src/security-headers.js';
 
 describe('Hostile input (e2e)', () => {
@@ -28,6 +29,7 @@ describe('Hostile input (e2e)', () => {
     vi.stubEnv('GOOGLE_CLOUD_PROJECT', '');
     const moduleRef = await Test.createTestingModule({ imports: [AppModule] }).compile();
     app = moduleRef.createNestApplication<NestExpressApplication>();
+    explainUnreadableRequests(app);
     securityHeaders(app);
     serveAuthPages(app, {
       FIREBASE_API_KEY: 'key',
@@ -56,6 +58,17 @@ describe('Hostile input (e2e)', () => {
     const film = { ...big(-1), year: 1e300 };
     await http().put('/api/library/films/-1/watchlist').send({ film, onWatchlist: true }).expect(400);
     await http().post('/api/library/members').send({ name: 'a'.repeat(200_000) }).expect(413);
+  });
+
+  it('says why a long search is refused, in JSON', async () => {
+    const res = await http().get(`/api/films?q=${'a'.repeat(101)}`).expect(400);
+    expect(res.body.message).toBe('Search is limited to 100 characters.');
+  });
+
+  it('answers in JSON even when the address is too long to be read at all', async () => {
+    const res = await http().get(`/api/films?q=${'a'.repeat(20_000)}`).expect(431);
+    expect(res.headers['content-type']).toContain('application/json');
+    expect(res.body.message).toBe('This request is too long.');
   });
 
   it('limits what the open sign-in route will read', async () => {

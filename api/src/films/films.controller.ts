@@ -4,6 +4,7 @@ import { FilmsService } from './films.service.js';
 
 /** Enough for a screenful, and a limit on what one request asks of TMDB. */
 const MAX_IDS = 40;
+const MAX_QUERY = 100;
 
 @Controller('films')
 export class FilmsController {
@@ -12,7 +13,11 @@ export class FilmsController {
   @Get()
   search(@Query('q') q: unknown): Promise<FilmSearchResult> {
     // A repeated ?q= arrives as an array, so only accept plain text.
-    return this.films.search(typeof q === 'string' ? q.slice(0, 100) : '');
+    const query = typeof q === 'string' ? q : '';
+    if (query.length > MAX_QUERY) {
+      throw new BadRequestException(`Search is limited to ${MAX_QUERY} characters.`);
+    }
+    return this.films.search(query);
   }
 
   /** GET /api/films/translations?lang=fr&ids=11,12 */
