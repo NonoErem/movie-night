@@ -1,6 +1,7 @@
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { Injectable, computed, inject, signal } from '@angular/core';
 import { Observable } from 'rxjs';
+import { forgetGroup, pendingGroup } from '../auth/invite';
 import { Film } from '../films/film';
 
 export interface Member {
@@ -22,6 +23,8 @@ export interface Group {
   memberIds: string[];
   /** Sent when sign-in is on: share it to let someone join. */
   code?: string;
+  /** Sent when sign-in is on: only the group's maker may delete it. */
+  canDelete?: boolean;
 }
 
 export interface Library {
@@ -102,11 +105,19 @@ export class LibraryService {
 
   /** With sign-in: someone gave you a group's code. */
   joinGroup(code: string): void {
-    const known = new Set(this.groups().map((g) => g.id));
-    this.apply(this.http.post<Library>('/api/library/groups/join', { code: code.trim() }), (library) => {
-      const joined = library.groups?.find((g) => !known.has(g.id));
+    const trimmed = code.trim();
+    this.apply(this.http.post<Library>('/api/library/groups/join', { code: trimmed }), (library) => {
+      const joined = library.groups?.find((g) => g.code === trimmed);
       if (joined) this.selectGroup(joined.id);
     });
+  }
+
+  /** Someone came through a group link: join it once this account has a name. Tried once. */
+  private joinPendingGroup(library: Library): void {
+    const code = pendingGroup();
+    if (!code || !library.me) return;
+    forgetGroup();
+    this.joinGroup(code);
   }
 
   deleteGroup(id: string): void {
@@ -158,6 +169,7 @@ export class LibraryService {
         this.error.set('');
         this.library.set(library);
         then?.(library);
+        this.joinPendingGroup(library);
       },
       error: (response: HttpErrorResponse) =>
         this.error.set(response.error?.message ?? 'Could not reach the API.'),

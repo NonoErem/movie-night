@@ -26,11 +26,18 @@ export class AccessService {
 
   async join(email: string, code: unknown): Promise<void> {
     if (!this.settings || (await this.isAllowed(email))) return;
-    const { inviteCode, allowed, maxPeople } = this.settings;
+    const { inviteCode } = this.settings;
     // Compared in constant time, so the code cannot be guessed a letter at a time.
     if (!inviteCode || typeof code !== 'string' || !timingSafeEqual(digest(code), digest(inviteCode))) {
       throw new ForbiddenException('That invite link is not valid.');
     }
+    await this.admit(email);
+  }
+
+  /** Lets someone in who showed a valid code: the invite code, or a group's. Same limit on people. */
+  async admit(email: string): Promise<void> {
+    if (!this.settings || (await this.isAllowed(email))) return;
+    const { allowed, maxPeople } = this.settings;
     if (!(await this.store.add(email, maxPeople - allowed.size))) {
       throw new ForbiddenException(`Movie Night is full: ${maxPeople} people already use it.`);
     }

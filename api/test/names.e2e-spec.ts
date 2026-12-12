@@ -159,4 +159,46 @@ describe('One name per account (e2e)', () => {
     expect(general).toBe(429);
     await as('sam').get('/api/library').expect(200);
   }, 30_000);
+
+  it('lets a group link bring a new person into the app, then into the group once they have a name', async () => {
+    const { body } = await as('sam').get('/api/library').expect(200);
+    const group = body.groups.find((g: { code?: string }) => g.code);
+
+    await as('newbie').get('/api/library').expect(403);
+    await as('newbie').post('/api/join', { group: 'not-a-code' }).expect(403);
+    await as('newbie').get('/api/library').expect(403);
+
+    await as('newbie').post('/api/join', { group: group.code }).expect(204);
+    const inside = await as('newbie').get('/api/library').expect(200);
+    expect(inside.body.me).toBeNull();
+    // No name yet, so not in the group yet.
+    await as('newbie').post('/api/library/groups/join', { code: group.code }).expect(400);
+
+    await as('newbie').post('/api/library/me', { name: 'Newbie' }).expect(201);
+    const joined = await as('newbie').post('/api/library/groups/join', { code: group.code }).expect(201);
+    const mine = joined.body.groups.find((g: { id: string }) => g.id === group.id);
+    expect(mine.memberIds).toContain(joined.body.me);
+  });
+
+  it('lets only the maker of a group delete it, and nobody push the maker out', async () => {
+    const made = await as('sam').post('/api/library/groups', { name: 'Movie club', memberIds: [] }).expect(201);
+    const club = made.body.groups.find((g: { name: string }) => g.name === 'Movie club');
+    expect(club.canDelete).toBe(true);
+
+    // Newbie got in through a group link and has a name.
+    const joined = await as('newbie').post('/api/library/groups/join', { code: club.code }).expect(201);
+    const seen = joined.body.groups.find((g: { id: string }) => g.id === club.id);
+    expect(seen.canDelete).toBe(false);
+    // The starting group has no maker: only the accounts listed in ALLOWED_EMAILS may delete it.
+    expect(joined.body.groups.find((g: { id: string }) => g.id === 'family')?.canDelete).toBe(false);
+
+    const refused = await as('newbie').delete(`/api/library/groups/${club.id}`).expect(403);
+    expect(refused.body.message).toBe('Only the person who made this group can delete it.');
+    await as('newbie').delete('/api/library/groups/family').expect(403);
+
+    const edited = await as('newbie').put(`/api/library/groups/${club.id}`, { memberIds: [joined.body.me] }).expect(200);
+    expect(edited.body.groups.find((g: { id: string }) => g.id === club.id).memberIds).toHaveLength(2);
+
+    await as('sam').delete(`/api/library/groups/${club.id}`).expect(200);
+  });
 });

@@ -101,7 +101,9 @@ export class LibraryService {
     return {
       members: members.filter((m) => seen.has(m.id)),
       entries: visible,
-      groups: mine ? groups.filter((g) => g.memberIds.includes(mine)) : [],
+      groups: mine
+        ? groups.filter((g) => g.memberIds.includes(mine)).map((g) => ({ ...g, canDelete: this.canDelete(library, g, email) }))
+        : [],
       me: mine ?? null,
       claimed: Object.values(owners).filter((id) => seen.has(id)),
     };
@@ -135,7 +137,8 @@ export class LibraryService {
       if (groups.length >= MAX_GROUPS) throw new ConflictException(`There can be ${MAX_GROUPS} groups at most.`);
       this.checkGroupName(library, trimmed);
       const ids = this.checkMembers(library, memberIds, email);
-      groups.push({ id: randomUUID(), name: trimmed, memberIds: ids, code: newCode() });
+      const ownerId = email ? library.owners?.[email] : undefined;
+      groups.push({ id: randomUUID(), name: trimmed, memberIds: ids, code: newCode(), ...(ownerId && { ownerId }) });
     });
   }
 
@@ -148,15 +151,40 @@ export class LibraryService {
         this.checkGroupName(library, trimmed, group);
         group.name = trimmed;
       }
-      if (memberIds !== undefined) group.memberIds = this.checkMembers(library, memberIds, email);
+      if (memberIds !== undefined) {
+        const ids = this.checkMembers(library, memberIds, email);
+        // Nobody can push the maker out of their own group.
+        if (group.ownerId && !ids.includes(group.ownerId)) ids.push(group.ownerId);
+        group.memberIds = ids;
+      }
     });
   }
 
   deleteGroup(groupId: string, email?: string): Promise<Library> {
     return this.save((library) => {
-      this.findGroup(library, groupId, email);
+      const group = this.findGroup(library, groupId, email);
+      if (!this.canDelete(library, group, email)) {
+        throw new ForbiddenException('Only the person who made this group can delete it.');
+      }
       library.groups = library.groups?.filter((g) => g.id !== groupId);
     });
+  }
+
+  /**
+   * Only the group's maker. A group from before makers were kept (such as Family) can be deleted by the
+   * accounts listed in ALLOWED_EMAILS, who own the app. Without sign-in, anybody.
+   */
+  private canDelete(library: Library, group: Group, email?: string): boolean {
+    if (!email) return true;
+    if (group.ownerId) return library.owners?.[email] === group.ownerId;
+    return signInSettings()?.allowed.has(email) ?? false;
+  }
+
+  /** Whether a group has this code. Compared exactly: the code is the whole secret. */
+  async hasGroupCode(code: unknown): Promise<boolean> {
+    if (typeof code !== 'string' || !code.trim()) return false;
+    const { groups = [] } = await this.store.read();
+    return groups.some((g) => g.code === code.trim());
   }
 
   /** Puts an account's person into the group that has this code. */

@@ -147,4 +147,21 @@ describe('AuthService', () => {
     (await vi.waitFor(() => http.expectOne('/api/session'))).flush({ email: 'sam@example.com' });
     await vi.waitFor(() => expect(auth.state()).toBe('signed-in'));
   });
+  it('uses a group link to get in, as it would an invite link', async () => {
+    localStorage.setItem('movie-night.group-code', 'abc123def456');
+    TestBed.configureTestingModule({ providers: [provideHttpClient(), provideHttpClientTesting()] });
+    const http = TestBed.inject(HttpTestingController);
+    const auth = TestBed.inject(AuthService);
+
+    auth.init();
+    http.expectOne('/api/config').flush({ firebase: options });
+    (await vi.waitFor(() => http.expectOne('/api/session'))).flush({ email: 'new@example.com' });
+    const join = await vi.waitFor(() => http.expectOne('/api/join'));
+    expect(join.request.body).toEqual({ group: 'abc123def456' });
+    join.flush(null, { status: 204, statusText: 'No Content' });
+    await vi.waitFor(() => expect(auth.state()).toBe('signed-in'));
+    // Kept until the library has put them in the group.
+    expect(localStorage.getItem('movie-night.group-code')).toBe('abc123def456');
+    localStorage.clear();
+  });
 });

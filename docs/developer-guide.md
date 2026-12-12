@@ -147,7 +147,7 @@ Returning the whole library keeps the code simple. It would be wasteful with tho
 |---|---|---|
 | `GET /api/config` | | `{ firebase }`, `null` if sign-in is off. The only public route |
 | `POST /api/library/me` | `{ memberId }` or `{ name }`, signed in | Library |
-| `POST /api/join` | `{ code }`, signed in | Nothing (204) |
+| `POST /api/join` | `{ code }` (invite) or `{ group }` (a group's code), signed in | Nothing (204) |
 | `GET /api/films` | `?q=title` | `{ source, films }` |
 | `GET /api/films/translations` | `?lang=fr&ids=1,2` (40 at most) | `{ id: { title?, overview?, posterUrl? } }` |
 | `GET /api/library` | | Library |
@@ -219,6 +219,11 @@ are refused for any member but your own. Without sign-in, there are no accounts 
 After sign-in the app sends it to `POST /api/join`, the one route open to any verified account
 (`@SignedInOnly()`). `AccessStore` saves who joined, with a limit of 10 people in all (`MAX_PEOPLE` in
 `sign-in.settings.ts`).
+
+**Group link.** `#group=<code>` (made by `groupLink()` in `auth/invite.ts`) works the same way: after sign-in the app
+sends `{ group }` to `POST /api/join`, which lets the account in if a group has that code (`AccessService.admit`, same
+limit). The library then joins the group as soon as the account has a name, once. So a group's code is as strong as
+the invite code: 12 random hex characters, limited to 10 tries per 10 minutes per account.
 
 A vote stream already open is not checked again until it reconnects.
 
