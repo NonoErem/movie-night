@@ -13,3 +13,8 @@ label input { width: 1.1rem; height: 1.1rem; min-height: 0; accent-color: var(--
 .buttons { display: flex; flex-wrap: wrap; gap: 0.5rem; }
 .code { color: var(--text); user-select: all; letter-spacing: 0.05em; }
 .danger { color: var(--danger); }
+.row { display: flex; gap: 0.5rem; }
+.row input { flex: 1; min-width: 0; }
+.share { display: grid; gap: 0.5rem; }
+.share p { margin: 0; }
+[role=status] { margin: 0; }

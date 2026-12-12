@@ -4,7 +4,7 @@ import { firstValueFrom } from 'rxjs';
 import { FirebaseOptions, initializeApp } from 'firebase/app';
 import { Auth, GoogleAuthProvider, getAuth, inMemoryPersistence, setPersistence, signInWithPopup, signOut } from 'firebase/auth';
 import { LanguageService } from '../i18n/language.service';
-import { forgetInvite, pendingInvite, rememberInvite } from './invite';
+import { forgetInvite, pendingGroup, pendingInvite, rememberInvite } from './invite';
 
 /** "off" means the API asks for no sign-in. */
 export type AuthState = 'loading' | 'off' | 'signed-out' | 'signed-in';
@@ -49,12 +49,16 @@ export class AuthService {
     this.state.set('signed-in');
   }
 
-  /** Joins with the code from an invite link, if the person came through one. */
+  /**
+   * Joins with the code from an invite link, if the person came through one. A group link lets them
+   * in too; the library puts them in the group once they have a name.
+   */
   private async useInvite(): Promise<void> {
     const code = pendingInvite();
-    if (!code) return;
+    const group = pendingGroup();
+    if (!code && !group) return;
     try {
-      await firstValueFrom(this.http.post('/api/join', { code }));
+      await firstValueFrom(this.http.post('/api/join', code ? { code } : { group }));
       forgetInvite();
     } catch (response) {
       this.error.set((response as HttpErrorResponse).error?.message ?? 'Could not use the invite link.');

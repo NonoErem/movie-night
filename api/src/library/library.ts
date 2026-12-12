@@ -26,6 +26,14 @@ export interface Group {
   memberIds: string[];
   /** Whoever has it can join the group. Only members receive it. */
   code?: string;
+  /** The member who made it: only they can delete it. Groups made before this have none. */
+  ownerId?: string;
+}
+
+/** A group as an account sees it. */
+export interface GroupView extends Group {
+  /** With sign-in on: whether this account may delete it. */
+  canDelete?: boolean;
 }
 
 export const MAX_GROUPS = 20;
@@ -64,7 +72,7 @@ export function rescaleRatings(library: Library): Library {
 export interface LibraryView {
   members: Member[];
   entries: LibraryEntry[];
-  groups: Group[];
+  groups: GroupView[];
   /** With sign-in on: this account's member, or null until a name is chosen. */
   me?: string | null;
   /** With sign-in on: the members who belong to an account. */

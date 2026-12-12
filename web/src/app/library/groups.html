@@ -14,9 +14,27 @@
 
 @if (joining()) {
   <form (submit)="join($event, code.value)">
-    <input #code maxlength="40" [attr.aria-label]="i18n.text().groupCode" [placeholder]="i18n.text().groupCode" />
-    <button type="submit" class="primary">{{ i18n.text().join }}</button>
-    <button type="button" (click)="joining.set(false)">{{ i18n.text().cancel }}</button>
+    <div class="row">
+      <input
+        #code
+        maxlength="40"
+        autocomplete="off"
+        autocapitalize="off"
+        spellcheck="false"
+        [attr.aria-label]="i18n.text().groupCode"
+        [placeholder]="i18n.text().groupCode"
+      />
+      @if (canPaste) {
+        <button type="button" (click)="paste(code)">{{ i18n.text().paste }}</button>
+      }
+    </div>
+    @if (notice()) {
+      <p class="muted" role="status">{{ notice() }}</p>
+    }
+    <div class="buttons">
+      <button type="submit" class="primary">{{ i18n.text().join }}</button>
+      <button type="button" (click)="joining.set(false); notice.set('')">{{ i18n.text().cancel }}</button>
+    </div>
   </form>
 } @else if (editing() === null) {
   <div class="links">
@@ -46,14 +64,27 @@
         </label>
       }
     </fieldset>
-    @if (group()?.code; as code) {
-      <p class="muted">{{ i18n.text().shareCode }} <strong class="code">{{ code }}</strong></p>
+    @if (group(); as current) {
+      @if (current.code; as code) {
+        <div class="share">
+          <p class="muted">{{ i18n.text().shareCode }} <strong class="code">{{ code }}</strong></p>
+          <div class="buttons">
+            <button type="button" (click)="shareLink(current)">{{ i18n.text().shareLink }}</button>
+            <button type="button" (click)="copyCode(code)">{{ i18n.text().copyCode }}</button>
+          </div>
+          @if (notice()) {
+            <p class="muted" role="status">{{ notice() }}</p>
+          }
+        </div>
+      }
     }
     <div class="buttons">
       <button type="submit" class="primary">{{ i18n.text().saveNote }}</button>
       <button type="button" (click)="editing.set(null)">{{ i18n.text().cancel }}</button>
       @if (group(); as current) {
-        <button type="button" class="danger" (click)="remove(current.id)">{{ i18n.text().deleteGroup }}</button>
+        @if (current.canDelete ?? true) {
+          <button type="button" class="danger" (click)="remove(current.id)">{{ i18n.text().deleteGroup }}</button>
+        }
       }
     </div>
   </form>

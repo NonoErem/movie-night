@@ -49,7 +49,8 @@ When the list of people gets long, make a group.
 
 1. Click **New group**, type a name, tick who belongs to it (you are ticked already) and click **Save**.
 2. Next to **Group:**, click a group to see only its people, or **Everyone** to see all of them.
-   **Edit group** changes the name or the people, and deletes the group.
+   **Edit group** changes the name or the people. Online, only the person who made a group can delete it, and nobody
+   can take them out of it. The starting **Family** group can only be deleted by the people listed in `ALLOWED_EMAILS`.
 
 The group you pick sets who appears next to **I am:**, under each film's ratings, and in **Who is watching tonight?**.
 You always see yourself. Your browser remembers the group, so each person can look at a different one.
@@ -60,8 +61,12 @@ On your computer without sign-in, a group is only a filter: the watchlist and ra
 **With sign-in on (online), groups decide who you can see.** You only see yourself and the people in your groups, and
 only their ratings. Nobody else's name is sent to your browser. To get to know someone:
 
-1. Open your group with **Edit group**: it shows a **code**. Send it to them.
-2. They click **Join a group**, type the code and click **Join**.
+1. Open your group with **Edit group** and click **Share link**. On a phone this opens the share menu (Messages,
+   WhatsApp...); elsewhere it copies the link. They open it, sign in with Google and choose a name: they are then in
+   the app and in your group. The link works even for someone who has never used the app, so send it only to people
+   you want in. The app has room for 10 people in all.
+2. Or click **Copy code** and send the code. Someone already using the app clicks **Join a group**, **Paste** (or
+   types the code) and **Join**.
 
 The first time the app starts after this was added, the people who were already here (and everyone you listed in
 `ALLOWED_EMAILS`) are put in a group called **Family**. People who joined through the invite link start with only
