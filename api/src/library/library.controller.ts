@@ -70,9 +70,9 @@ export class LibraryController {
   async setWatchlist(
     @Req() { email }: Asker,
     @Param('filmId', ParseIntPipe) filmId: number,
-    @Body() body?: { film?: unknown; onWatchlist?: unknown },
+    @Body() body?: { film?: unknown; onWatchlist?: unknown; memberId?: unknown },
   ): Promise<LibraryView> {
-    const library = await this.library.setWatchlist(filmId, body?.film, body?.onWatchlist);
+    const library = await this.library.setWatchlist(filmId, body?.film, body?.onWatchlist, body?.memberId, email);
     return this.library.view(library, email);
   }
 

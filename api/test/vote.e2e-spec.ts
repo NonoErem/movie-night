@@ -71,7 +71,7 @@ describe('Vote API (e2e)', () => {
   });
 
   it('rejects bad picks', async () => {
-    await http().put('/api/library/films/-1/watchlist').send({ film, onWatchlist: true }).expect(200);
+    await http().put('/api/library/films/-1/watchlist').send({ film, onWatchlist: true, memberId: sam }).expect(200);
     await http().post('/api/vote').send({ members: [sam] }).expect(201);
     await http().put(`/api/vote/choices/${sam}`).expect(400);
     await http().put(`/api/vote/choices/${sam}`).send({ filmId: 99 }).expect(400);
@@ -104,5 +104,16 @@ describe('Vote API (e2e)', () => {
 
     first.close();
     late.close();
+  });
+
+  it("counts only the watching people's watchlists in suggestions", async () => {
+    await http().put('/api/library/films/-1/watchlist').send({ film, onWatchlist: true, memberId: sam }).expect(200);
+    const suggestion = async (who: string) =>
+      (await http().get(`/api/recommendations?members=${who}`).expect(200)).body.suggestions.find(
+        (s: { film: { id: number } }) => s.film.id === -1,
+      );
+    expect((await suggestion(sam))?.onWatchlist).toBe(true);
+    expect((await suggestion(alex))?.onWatchlist ?? false).toBe(false);
+    await http().put('/api/library/films/-1/watchlist').send({ film, onWatchlist: true }).expect(400);
   });
 });

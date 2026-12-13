@@ -109,6 +109,7 @@ Returning the whole library keeps the code simple. It would be wasteful with tho
     {
       "film": { "id": -1, "title": "Spirited Away", "year": 2001, "overview": "...", "genres": ["Animation"] },
       "onWatchlist": true,
+      "wantedBy": ["a-uuid"],
       "ratings": { "a-uuid": 6 },
       "notes": { "a-uuid": "Warm and funny." }
     }
@@ -125,7 +126,12 @@ Returning the whole library keeps the code simple. It would be wasteful with tho
 - Ratings are out of 7 (`MAX_STARS` in `library.ts` and `rating.ts`; change both). The library records its
   `scale`, and `rescaleRatings()` converts older ratings (out of 5 when `scale` is missing) when it reads them.
   The next save keeps it that way. Changing the number later works the same, though converting loses a little.
-- An entry is deleted when it is off the watchlist and has no ratings or notes.
+- Watchlists are personal: `wantedBy` lists who wants a film, and `onWatchlist` is true while it is not empty.
+  With sign-in, `setWatchlist` changes only the account's own wish; without, the `memberId` sent. `view()` keeps only
+  the wishes of people the account can see, and `RecommendationsService` counts only the viewers' wishes. Entries
+  saved before this have no `wantedBy`: `getFor()` gives them once to the starting group (or everybody), and
+  `wanters()` treats a missing list as everybody meanwhile.
+- An entry is deleted when nobody wants it and it has no ratings or notes.
 - Groups (`library.groups`, at most 20) do not split the library: films stay shared. Without sign-in they are a filter in
   the browser (open group in `localStorage` as `movie-night.group`). With sign-in they are access:
   `LibraryService.visibleTo()` gives an account itself plus the people of the groups it is in, and `view()` sends only
@@ -133,7 +139,7 @@ Returning the whole library keeps the code simple. It would be wasteful with tho
   matter. Recommendations, votes, group changes and name claims check `checkVisible()`.
 - `getFor(email)` saves the starting group once: id `family`, everyone not owned by an account outside `ALLOWED_EMAILS`.
   A listed account with no name yet sees the unclaimed names of that group so that it can still take one.
-- Known limits: a vote's voters are the same for everyone, the watchlist is shared, and "That name is already used"
+- Known limits: a vote's voters are the same for everyone, and "That name is already used"
   tells that a hidden person exists.
 - Notes are private: `LibraryService.view()` gives each signed-in account only its own. Without sign-in, there is no
   account to hide them from, so everyone sees all (the screen still shows only yours).
@@ -157,7 +163,7 @@ Returning the whole library keeps the code simple. It would be wasteful with tho
 | `POST /api/library/groups/join` | `{ code }`, adds the account's person to that group | Library |
 | `POST /api/library/groups/:id/leave` | Takes the account's person out; not the maker (409). An empty group is removed | Library |
 | `DELETE /api/library/groups/:groupId` | | Library |
-| `PUT /api/library/films/:filmId/watchlist` | `{ film, onWatchlist }` | Library |
+| `PUT /api/library/films/:filmId/watchlist` | `{ film, onWatchlist, memberId }`; with sign-in, always your own | Library |
 | `PUT /api/library/films/:filmId/ratings/:memberId` | `{ film, stars }`, `null` removes | Library |
 | `PUT /api/library/films/:filmId/notes/:memberId` | `{ film, note }`, `null` or empty removes | Library |
 | `GET /api/recommendations` | `?members=id1,id2`, optional `&method=genres` | `{ suggestions, ruledOut }` |

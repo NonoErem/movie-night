@@ -56,7 +56,7 @@ The group you pick sets who appears next to **I am:**, under each film's ratings
 You always see yourself. Your browser remembers the group, so each person can look at a different one.
 A person you add while a group is open joins that group.
 
-On your computer without sign-in, a group is only a filter: the watchlist and ratings stay shared.
+On your computer without sign-in, a group is only a filter: everybody's films and ratings stay in the same library.
 
 **With sign-in on (online), groups decide who you can see.** You only see yourself and the people in your groups, and
 only their ratings. Nobody else's name is sent to your browser. To get to know someone:
@@ -70,12 +70,13 @@ only their ratings. Nobody else's name is sent to your browser. To get to know s
 
 The first time the app starts after this was added, the people who were already here (and everyone you listed in
 `ALLOWED_EMAILS`) are put in a group called **Family**. People who joined through the invite link start with only
-themselves. The watchlist is still shared. While a vote runs, its voters' names show to everyone.
+themselves. Films already on the old shared watchlist went to the **Family** group's people. While a vote runs, its voters' names show to everyone.
 
 ## 3. Find and rate films
 
 - On **Search**, type a title. Results appear when you stop typing; Enter or **Search** runs it at once.
-- Click **Add to watchlist** for films you want to watch. Click again to remove it.
+- Click **Add to watchlist** for films you want to watch. Click again to remove it. Each person has their own list;
+  a film also shows who else in your group wants it.
 - Click a star to rate a film you have seen, from 1 to 7. Your score appears beside the stars, for example 5/7.
   Click your current rating to remove it.
 - After rating, click **Say why** to write a sentence or two on why you liked or disliked it. With Gemini on
@@ -83,7 +84,9 @@ themselves. The watchlist is still shared. While a vote runs, its voters' names 
 
 Rate films you disliked too. That is how the app learns what to avoid.
 
-**Our films** shows the watchlist. Films you rated but took off it are still used for suggestions.
+**Our films** shows the films that you and the people of the open group want to watch (with **Everyone**, everybody you
+can see). The group bar is not on **Search**. Films you rated but took off your list are still used for suggestions,
+and suggestions only count the watchlists of the people watching.
 
 ## 4. Choose tonight's film
 

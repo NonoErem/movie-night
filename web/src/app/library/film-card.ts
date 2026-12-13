@@ -26,7 +26,20 @@ export class FilmCard {
   );
 
   private readonly entry = computed(() => this.library.entry(this.film().id));
-  protected readonly onWatchlist = computed(() => this.entry()?.onWatchlist ?? false);
+  /** On your own watchlist. */
+  protected readonly onWatchlist = computed(() => {
+    const entry = this.entry();
+    const member = this.library.currentMember();
+    return !!entry && !!member && this.library.wanters(entry).includes(member.id);
+  });
+  /** The other people shown (your group) who want to watch it. */
+  protected readonly othersWanting = computed(() => {
+    const entry = this.entry();
+    if (!entry) return [];
+    const wanted = this.library.wanters(entry);
+    const me = this.library.currentMember()?.id;
+    return this.library.members().filter((m) => m.id !== me && wanted.includes(m.id)).map((m) => m.name);
+  });
   protected readonly myRating = computed(() => {
     const member = this.library.currentMember();
     return (member && this.entry()?.ratings[member.id]) || 0;

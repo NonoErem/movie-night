@@ -13,6 +13,7 @@ import { securityHeaders } from '../src/security-headers.js';
 describe('Hostile input (e2e)', () => {
   const folder = mkdtempSync(join(tmpdir(), 'movie-night-limits-'));
   let app: NestExpressApplication;
+  let who = '';
   const http = () => request(app.getHttpServer());
   const big = (id: number) => ({
     id,
@@ -22,7 +23,7 @@ describe('Hostile input (e2e)', () => {
     genres: Array<string>(20).fill('a'.repeat(40)),
   });
   const watch = (id: number, onWatchlist: boolean) =>
-    http().put(`/api/library/films/${id}/watchlist`).send({ film: big(id), onWatchlist });
+    http().put(`/api/library/films/${id}/watchlist`).send({ film: big(id), onWatchlist, memberId: who });
 
   beforeAll(async () => {
     vi.stubEnv('LIBRARY_FILE', join(folder, 'library.json'));
@@ -91,6 +92,7 @@ describe('Hostile input (e2e)', () => {
   });
 
   it('stops the library before it outgrows its document, and still lets you remove', async () => {
+    who = (await http().get('/api/library').expect(200)).body.members[0].id;
     let id = -100;
     let status = 200;
     while (status === 200 && id > -500) status = (await watch(--id, true)).status;

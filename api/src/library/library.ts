@@ -7,7 +7,10 @@ export interface Member {
 
 export interface LibraryEntry {
   film: Film;
+  /** True when anybody wants to see it: wantedBy is not empty. */
   onWatchlist: boolean;
+  /** Who put it on their watchlist, by member id. Missing on films saved before watchlists were per person. */
+  wantedBy?: string[];
   /** Stars from 1 to MAX_STARS, keyed by member id. */
   ratings: Record<string, number>;
   /** Why each member liked or disliked it, keyed by member id. Only its author may read it. */
@@ -15,6 +18,11 @@ export interface LibraryEntry {
 }
 
 export const MAX_NOTE_LENGTH = 300;
+
+/** Who wants a film. An old entry without wantedBy counts as wanted by everybody, as it used to be. */
+export function wanters(entry: LibraryEntry, everybody: readonly string[]): string[] {
+  return entry.wantedBy ?? (entry.onWatchlist ? [...everybody] : []);
+}
 
 /**
  * A set of people who know each other. With sign-in on, an account only receives itself and the

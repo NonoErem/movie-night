@@ -10,15 +10,20 @@
 
   <ng-content />
 
-  <div class="actions">
-    <button
-      type="button"
-      [attr.aria-pressed]="onWatchlist()"
-      (click)="library.setWatchlist(film(), !onWatchlist())"
-    >
-      {{ onWatchlist() ? i18n.text().onWatchlist : i18n.text().addToWatchlist }}
-    </button>
-  </div>
+  @if (library.currentMember()) {
+    <div class="actions">
+      <button
+        type="button"
+        [attr.aria-pressed]="onWatchlist()"
+        (click)="library.setWatchlist(film(), !onWatchlist())"
+      >
+        {{ onWatchlist() ? i18n.text().onWatchlist : i18n.text().addToWatchlist }}
+      </button>
+    </div>
+  }
+  @if (othersWanting().length) {
+    <p class="muted">{{ i18n.text().alsoWantedBy(othersWanting().join(', ')) }}</p>
+  }
 </div>
 
 <div class="ratings">
