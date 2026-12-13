@@ -155,6 +155,7 @@ Returning the whole library keeps the code simple. It would be wasteful with tho
 | `POST /api/library/groups` | `{ name, memberIds }` | Library |
 | `PUT /api/library/groups/:groupId` | `{ name?, memberIds? }` | Library |
 | `POST /api/library/groups/join` | `{ code }`, adds the account's person to that group | Library |
+| `POST /api/library/groups/:id/leave` | Takes the account's person out; not the maker (409). An empty group is removed | Library |
 | `DELETE /api/library/groups/:groupId` | | Library |
 | `PUT /api/library/films/:filmId/watchlist` | `{ film, onWatchlist }` | Library |
 | `PUT /api/library/films/:filmId/ratings/:memberId` | `{ film, stars }`, `null` removes | Library |

@@ -171,6 +171,21 @@ export class LibraryService {
   }
 
   /**
+   * Takes this account's person out of a group. The maker deletes it instead, so a group always has its
+   * maker. A group nobody is left in is removed.
+   */
+  leaveGroup(groupId: string, email?: string): Promise<Library> {
+    if (!email) throw new BadRequestException('Sign-in is off.');
+    return this.save((library) => {
+      const group = this.findGroup(library, groupId, email);
+      const mine = library.owners![email];
+      if (group.ownerId === mine) throw new ConflictException('You made this group: delete it instead.');
+      group.memberIds = group.memberIds.filter((id) => id !== mine);
+      if (!group.memberIds.length) library.groups = library.groups?.filter((g) => g !== group);
+    });
+  }
+
+  /**
    * Only the group's maker. A group from before makers were kept (such as Family) can be deleted by the
    * accounts listed in ALLOWED_EMAILS, who own the app. Without sign-in, anybody.
    */

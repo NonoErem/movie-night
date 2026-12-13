@@ -120,4 +120,31 @@ describe('Group links', () => {
     await fixture.whenStable();
     expect(labels()).toContain('Delete group');
   });
+  it('lets a member leave a group they did not make', async () => {
+    vi.stubGlobal('confirm', () => true);
+    const http = TestBed.inject(HttpTestingController);
+    const library = TestBed.inject(LibraryService);
+    library.load();
+    const groups = [
+      { ...family, ownerId: 'b', canDelete: false },
+      { id: 'g2', name: 'Mine', memberIds: ['a'], code: 'c2', ownerId: 'a', canDelete: true },
+    ];
+    http.expectOne('/api/library').flush({ members: people, entries: [], groups, me: 'a' });
+    library.selectGroup('g1');
+    const fixture = TestBed.createComponent(Groups);
+    await fixture.whenStable();
+    const element: HTMLElement = fixture.nativeElement;
+    const button = (label: string) => [...element.querySelectorAll('button')].find((b) => b.textContent!.trim() === label);
+
+    fixture.componentInstance['open']('g2');
+    await fixture.whenStable();
+    expect(button('Leave group')).toBeUndefined();
+
+    fixture.componentInstance['open']('g1');
+    await fixture.whenStable();
+    button('Leave group')!.click();
+    http.expectOne({ method: 'POST', url: '/api/library/groups/g1/leave' })
+      .flush({ members: people, entries: [], groups: [groups[1]], me: 'a' });
+    expect(library.activeGroup()).toBeUndefined();
+  });
 });

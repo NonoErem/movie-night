@@ -85,6 +85,9 @@
         @if (current.canDelete ?? true) {
           <button type="button" class="danger" (click)="remove(current.id)">{{ i18n.text().deleteGroup }}</button>
         }
+        @if (library.me() && current.ownerId !== library.me()) {
+          <button type="button" class="danger" (click)="leave(current.id)">{{ i18n.text().leaveGroup }}</button>
+        }
       }
     </div>
   </form>

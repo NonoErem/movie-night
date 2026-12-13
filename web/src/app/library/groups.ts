@@ -105,6 +105,12 @@ export class Groups {
     this.notice.set('');
   }
 
+  protected leave(id: string): void {
+    if (!confirm(this.i18n.text().leaveGroupConfirm)) return;
+    this.library.leaveGroup(id);
+    this.editing.set(null);
+  }
+
   protected remove(id: string): void {
     this.library.deleteGroup(id);
     this.editing.set(null);
