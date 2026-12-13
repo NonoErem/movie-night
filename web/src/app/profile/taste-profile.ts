@@ -8,7 +8,7 @@ import { FilmTextService } from '../i18n/film-text.service';
 import { LanguageService } from '../i18n/language.service';
 import { LibraryService } from '../library/library.service';
 import { MAX_STARS } from '../library/rating';
-import { SkipCounts, TagCount, counted, interleave, pickNext, withoutFullSagas } from './taste-learning';
+import { SkipCounts, TagCount, counted, fameOf, interleave, pickNext, wantedFames, withoutFullSagas } from './taste-learning';
 
 /** Films to rate before suggestions know someone's taste. */
 export const GOAL = 10;
@@ -29,11 +29,14 @@ const GENRE_PAGES = 3;
 const UNSEEN_KEY = (memberId: string) => `movie-night.unseen.${memberId}`;
 const SKIPS_KEY = (memberId: string) => `movie-night.taste-skips.${memberId}`;
 
-type Kind = 'famous' | 'lesser';
+type Kind = 'famous' | 'lesser' | 'world';
 
 /**
  * One film at a time: rate it, or say you have not seen it, until GOAL films are rated. Famous
- * films, mixed with less famous ones and famous films of one genre after another. To build a broad
+ * films, mixed with less famous ones, world cinema and famous films of one genre after another.
+ * It learns how famous the films should be (Blockbuster, Well known, Little known, as the API tags
+ * them): someone who skips blockbusters gets less famous films, someone who skips little known films
+ * gets famous ones. To build a broad
  * profile, genres shown little come forward, no saga shows more than twice, and kinds of film
  * someone keeps skipping (superhero films, a genre) come up less. Skipped films and what was
  * learned from them stay on this device.
@@ -54,8 +57,8 @@ export class TasteProfile {
   protected readonly max = MAX_STARS;
 
   private readonly films = signal<Film[]>([]);
-  private readonly pages: Record<Kind, number> = { famous: 0, lesser: 0 };
-  private readonly finished: Record<Kind, boolean> = { famous: false, lesser: false };
+  private readonly pages: Record<Kind, number> = { famous: 0, lesser: 0, world: 0 };
+  private readonly finished: Record<Kind, boolean> = { famous: false, lesser: false, world: false };
   /** How many pages of each genre were fetched, and which genre comes next. */
   private readonly genrePages: Record<string, number> = {};
   private genreTurn = 0;
@@ -134,10 +137,12 @@ export class TasteProfile {
       const next = pickNext(this.candidates(), this.skips());
       if (next) this.current.set(next);
     });
-    // Keeps enough films to choose from.
+    // Keeps enough films to choose from, of the fames this person knows: someone who skips
+    // blockbusters gets new less famous films even while unwanted blockbusters are still waiting.
     effect(() => {
-      const needMore =
-        this.member() && this.candidates().length < MIN_CHOICE && !this.loading() && !this.noMore() && !this.failed();
+      const wanted = wantedFames(this.skips());
+      const choice = this.candidates().filter((film) => !fameOf(film) || wanted.has(fameOf(film)!)).length;
+      const needMore = this.member() && choice < MIN_CHOICE && !this.loading() && !this.noMore() && !this.failed();
       if (needMore) untracked(() => this.loadMore());
     });
   }
@@ -204,7 +209,16 @@ export class TasteProfile {
 
   /** The next page of each kind of film that has more, and of the next genre. */
   private loadMore(): void {
-    const kinds = (['famous', 'lesser'] as const).filter((kind) => !this.finished[kind]);
+    // Fetch no more of what this person keeps skipping: blockbusters, or little known films.
+    const fames = wantedFames(this.skips());
+    const wanted: Record<Kind, boolean> = {
+      famous: fames.has('Blockbuster'),
+      lesser: fames.has('Well known'),
+      world: fames.has('Little known'),
+    };
+    // Genres are explored at the best known level this person knows.
+    const genreKind = wanted.famous ? '' : wanted.lesser ? '&kind=lesser' : '&kind=world';
+    const kinds = (['famous', 'lesser', 'world'] as const).filter((kind) => wanted[kind] && !this.finished[kind]);
     const genre = this.nextGenre();
     if (!kinds.length && !genre) {
       this.noMore.set(true);
@@ -223,14 +237,14 @@ export class TasteProfile {
       ...(genre
         ? [
             fetch(
-              `/api/films/well-known?page=${(this.genrePages[genre] ?? 0) + 1}&genre=${encodeURIComponent(genre)}${lang}`,
+              `/api/films/well-known?page=${(this.genrePages[genre] ?? 0) + 1}&genre=${encodeURIComponent(genre)}${genreKind}${lang}`,
             ).pipe(map((films) => ['genre', films] as const)),
           ]
         : []),
     ];
     forkJoin(requests).subscribe({
       next: (results) => {
-        const fetched: Record<Kind | 'genre', Film[]> = { famous: [], lesser: [], genre: [] };
+        const fetched: Record<Kind | 'genre', Film[]> = { famous: [], lesser: [], world: [], genre: [] };
         for (const [kind, films] of results) {
           fetched[kind] = films;
           if (kind === 'genre') {
@@ -242,7 +256,7 @@ export class TasteProfile {
           if (!films.length || this.pages[kind] >= LAST_PAGE) this.finished[kind] = true;
         }
         const known = new Set(this.films().map((f) => f.id));
-        const fresh = interleave(fetched.famous, fetched.lesser, fetched.genre).filter(
+        const fresh = interleave(fetched.famous, fetched.lesser, fetched.genre, fetched.world).filter(
           (f) => !known.has(f.id) && known.add(f.id),
         );
         this.films.update((list) => [...list, ...fresh]);

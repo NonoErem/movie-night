@@ -10,6 +10,7 @@ interface TmdbMovie {
   overview: string;
   genre_ids?: number[];
   poster_path?: string | null;
+  vote_count?: number;
 }
 
 export const POSTER_BASE = 'https://image.tmdb.org/t/p/w342';
@@ -25,8 +26,26 @@ const SUPERHERO_KEYWORD = '9715';
 /** Pages of superhero films to know about: the taste profile's films all have many votes. */
 const SUPERHERO_PAGES = 15;
 
-/** Which films the taste profile offers: the most watched, or well liked but less famous. */
-export type WellKnownKind = 'famous' | 'lesser';
+/**
+ * Which films the taste profile offers: the most watched, well liked but less famous, or well liked
+ * films from outside the English-speaking world with fewer votes still.
+ */
+export type WellKnownKind = 'famous' | 'lesser' | 'world';
+export const WELL_KNOWN_KINDS: readonly WellKnownKind[] = ['famous', 'lesser', 'world'];
+
+/** Original languages of the 'world' films: TMDB reads "|" as "any of these". */
+const WORLD_LANGUAGES = 'ja|ko|fr|it|es|de|zh|cn|fa|da|sv|no|pt|hi|ru|pl|tr|ro|th|hu|fi|nl';
+
+/**
+ * How famous a film is, from its TMDB votes, as a tag the taste profile learns from: someone who
+ * keeps skipping blockbusters is shown less famous films. Still Walking has about 500 votes,
+ * Drive My Car 1,600, Interstellar 42,000.
+ */
+export function fameOf(votes = 0): 'Blockbuster' | 'Well known' | 'Little known' {
+  if (votes >= 9000) return 'Blockbuster';
+  if (votes >= 2500) return 'Well known';
+  return 'Little known';
+}
 
 const ATTEMPTS = 5;
 const RETRY_MS = 300;
@@ -133,18 +152,25 @@ export class FilmsService {
       url.searchParams.set('vote_count.lte', '6000');
       url.searchParams.set('vote_average.gte', '7');
     }
+    if (kind === 'world') {
+      // Few enough votes to be little known: Still Walking has about 500, Drive My Car 1,600.
+      url.searchParams.set('vote_count.gte', '100');
+      url.searchParams.set('vote_count.lte', '2000');
+      url.searchParams.set('vote_average.gte', '7.3');
+      url.searchParams.set('with_original_language', WORLD_LANGUAGES);
+    }
     if (genre) {
       url.searchParams.set('with_genres', genreIds([genre]).join(','));
       // Known enough that people may have seen them.
       if (kind === 'famous') url.searchParams.set('vote_count.gte', '500');
     }
-    const [films, superheroes] = await Promise.all([this.fetchTmdb(url, token), this.superheroes(token)]);
-    const sagas = await Promise.all(films.map((film) => this.collectionOf(film.id, token)));
+    const [movies, superheroes] = await Promise.all([this.fetchMovies(url, token), this.superheroes(token)]);
+    const sagas = await Promise.all(movies.map((movie) => this.collectionOf(movie.id, token)));
     return {
       source: 'tmdb',
-      films: films.map((film, i) => ({
-        ...film,
-        ...(superheroes.has(film.id) && { tags: ['Superhero'] }),
+      films: movies.map((movie, i) => ({
+        ...toFilm(movie),
+        tags: [fameOf(movie.vote_count), ...(superheroes.has(movie.id) ? ['Superhero'] : [])],
         ...(sagas[i] && { collection: sagas[i] }),
       })),
     };
@@ -244,13 +270,17 @@ export class FilmsService {
   }
 
   private async fetchTmdb(url: URL, token: string): Promise<Film[]> {
+    return (await this.fetchMovies(url, token)).map(toFilm);
+  }
+
+  /** TMDB's own description of each film, with what a Film leaves out, such as its votes. */
+  private async fetchMovies(url: URL, token: string): Promise<TmdbMovie[]> {
     const response = await fetchRetrying(url, token);
 
     if (!response?.ok) {
       throw new BadGatewayException('The film database is not responding.');
     }
 
-    const body = (await response.json()) as { results: TmdbMovie[] };
-    return body.results.map(toFilm);
+    return ((await response.json()) as { results: TmdbMovie[] }).results;
   }
 }
