@@ -132,6 +132,13 @@ export class LibraryService {
     });
   }
 
+  /** Removes all of the current person's ratings and notes. Their watchlist stays. */
+  resetTastes(then?: () => void): void {
+    const me = this.currentMember();
+    if (!me) return;
+    this.apply(this.http.delete<Library>(`/api/library/members/${me.id}/ratings`), () => then?.());
+  }
+
   deleteGroup(id: string): void {
     this.apply(this.http.delete<Library>(`/api/library/groups/${id}`), () => {
       if (this.groupId() === id) this.selectGroup(null);

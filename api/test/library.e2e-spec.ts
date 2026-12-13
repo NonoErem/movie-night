@@ -121,6 +121,15 @@ describe('Library API (e2e)', () => {
     await http().delete(`/api/library/groups/${group.id}`).expect(404);
   });
 
+  it('resets one person\'s tastes and keeps their watchlist', async () => {
+    await http().put(`/api/library/films/-1/ratings/${memberId}`).send({ film, stars: 6 }).expect(200);
+    await http().put('/api/library/films/-1/watchlist').send({ film, onWatchlist: true, memberId }).expect(200);
+    const res = await http().delete(`/api/library/members/${memberId}/ratings`).expect(200);
+    expect(res.body.entries.find((e: { film: { id: number } }) => e.film.id === -1)).toMatchObject({ onWatchlist: true, ratings: {} });
+    await http().put('/api/library/films/-1/watchlist').send({ film, onWatchlist: false, memberId }).expect(200);
+    await http().delete('/api/library/members/nobody/ratings').expect(404);
+  });
+
   it('rejects bad input', async () => {
     await http().put(`/api/library/films/-1/ratings/${memberId}`).send({ film, stars: 8 }).expect(400);
     await http().put('/api/library/films/-1/ratings/nobody').send({ film, stars: 3 }).expect(404);

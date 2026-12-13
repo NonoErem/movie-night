@@ -102,4 +102,39 @@ describe('Taste profile', () => {
     await fixture.whenStable();
     expect(title()).toBe('Film 1');
   });
+
+  it('resets tastes only after a second, clear confirmation', async () => {
+    localStorage.setItem('movie-night.unseen.a', JSON.stringify([-1]));
+    localStorage.setItem('movie-night.taste-skips.a', JSON.stringify({ Superhero: { rated: 0, skipped: 2 } }));
+    const entries = [
+      { film: film(2), onWatchlist: false, ratings: { a: 5 }, notes: { a: 'Great.' } },
+      { film: film(3), onWatchlist: true, wantedBy: ['a'], ratings: { a: 3 } },
+    ];
+    const { http, fixture, element, button, title, serve } = await open(entries);
+    await serve([film(1), film(2), film(3), film(4)]);
+    expect(title()).toBe('Film 4');
+
+    // The first click only explains what would be removed.
+    button('Reset my tastes').click();
+    await fixture.whenStable();
+    http.expectNone((r) => r.method === 'DELETE');
+    expect(element.textContent).toContain('This removes your 2 ratings and 1 note');
+    button('Cancel').click();
+    await fixture.whenStable();
+    expect(element.textContent).not.toContain('This removes');
+
+    button('Reset my tastes').click();
+    await fixture.whenStable();
+    button('Yes, reset my tastes').click();
+    http
+      .expectOne({ method: 'DELETE', url: '/api/library/members/a/ratings' })
+      .flush({ members: [me], entries: [{ film: film(3), onWatchlist: true, wantedBy: ['a'], ratings: {} }] });
+    await fixture.whenStable();
+
+    expect(localStorage.getItem('movie-night.unseen.a')).toBeNull();
+    expect(localStorage.getItem('movie-night.taste-skips.a')).toBeNull();
+    expect(element.textContent).toContain('0 of 10 rated');
+    // The films rated or skipped before come back, from the top of the list.
+    expect(title()).toBe('Film 1');
+  });
 });

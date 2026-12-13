@@ -168,6 +168,7 @@ Returning the whole library keeps the code simple. It would be wasteful with tho
 | `DELETE /api/library/groups/:groupId` | | Library |
 | `PUT /api/library/films/:filmId/watchlist` | `{ film, onWatchlist, memberId }`; with sign-in, always your own | Library |
 | `PUT /api/library/films/:filmId/ratings/:memberId` | `{ film, stars }`, `null` removes | Library |
+| `DELETE /api/library/members/:memberId/ratings` | none; only as yourself. Removes all your ratings and notes, keeps your watchlist | Library |
 | `PUT /api/library/films/:filmId/notes/:memberId` | `{ film, note }`, `null` or empty removes | Library |
 | `GET /api/recommendations` | `?members=id1,id2`, optional `&method=genres` | `{ suggestions, ruledOut }` |
 | `GET /api/vote` | | `{ vote }`, `null` if none |

@@ -127,6 +127,27 @@ export class TasteProfile {
     this.answer(film, 'skipped');
   }
 
+  /** First click: shows what a reset removes. Second: does it. */
+  protected readonly confirmingReset = signal(false);
+  protected readonly notedCount = computed(() => {
+    const me = this.member();
+    return me ? this.library.entries().filter((e) => e.notes?.[me.id]).length : 0;
+  });
+
+  protected resetTastes(): void {
+    const me = this.member();
+    if (!me) return;
+    this.library.resetTastes(() => {
+      localStorage.removeItem(UNSEEN_KEY(me.id));
+      localStorage.removeItem(SKIPS_KEY(me.id));
+      this.stored.update((v) => v + 1);
+      this.answered.set(new Set());
+      this.keepGoing.set(false);
+      this.confirmingReset.set(false);
+      this.current.set(undefined);
+    });
+  }
+
   protected retry(): void {
     this.failed.set(false);
   }

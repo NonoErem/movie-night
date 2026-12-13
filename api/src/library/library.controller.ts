@@ -87,6 +87,13 @@ export class LibraryController {
     return this.library.view(library, email);
   }
 
+  /** DELETE /api/library/members/:memberId/ratings: removes all of your ratings and notes. */
+  @Delete('members/:memberId/ratings')
+  async resetTastes(@Req() { email }: Asker, @Param('memberId') memberId: string): Promise<LibraryView> {
+    const library = await this.library.resetTastes(memberId, email);
+    return this.library.view(library, email);
+  }
+
   @Put('films/:filmId/ratings/:memberId')
   async rate(
     @Req() { email }: Asker,
