@@ -66,7 +66,9 @@
       <p class="muted">{{ i18n.text().hello(member.name) }}</p>
     }
 
-    <app-groups />
+    @if (!onSearch()) {
+      <app-groups />
+    }
 
     @if (library.error()) {
       <p role="alert">{{ i18n.text().error(library.error()) }}</p>

@@ -1,7 +1,7 @@
 import { BadRequestException, Injectable } from '@nestjs/common';
 import { EmbeddingsService } from '../embeddings/embeddings.service.js';
 import { FilmsService } from '../films/films.service.js';
-import type { Library, Member } from '../library/library.js';
+import { wanters, type Library, type Member } from '../library/library.js';
 import { LibraryService } from '../library/library.service.js';
 import { TasteService } from '../taste/taste.service.js';
 import { recommend, type Recommendations } from './recommend.js';
@@ -23,13 +23,22 @@ export class RecommendationsService {
 
   /** `method` set to "genres" leaves Gemini out, to compare the two. */
   async forMembers(memberIds: unknown, method?: string): Promise<Recommendations & { viewers: Member[] }> {
-    const library = await this.library.get();
+    const saved = await this.library.get();
     const viewers = Array.isArray(memberIds)
-      ? library.members.filter((m) => memberIds.includes(m.id))
+      ? saved.members.filter((m) => memberIds.includes(m.id))
       : [];
     if (!viewers.length) {
       throw new BadRequestException('Choose who is watching.');
     }
+    // Only the watchlists of the people watching count.
+    const everybody = saved.members.map((m) => m.id);
+    const library: Library = {
+      ...saved,
+      entries: saved.entries.map((e) => ({
+        ...e,
+        onWatchlist: wanters(e, everybody).some((id) => viewers.some((v) => v.id === id)),
+      })),
+    };
     // If the film database is down, the watchlist still works.
     const catalogue = await this.films.discover(likedGenres(library, viewers)).catch(() => []);
     const films = [...library.entries.map((e) => e.film), ...catalogue];

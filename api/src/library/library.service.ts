@@ -17,6 +17,7 @@ import {
   type Library,
   type LibraryEntry,
   type LibraryView,
+  wanters,
 } from './library.js';
 import { signInSettings } from '../auth/sign-in.settings.js';
 import { LibraryStore } from './library.store.js';
@@ -51,7 +52,18 @@ export class LibraryService {
    * who were already here, without those who joined by invitation. Each of those sees only themselves.
    */
   async getFor(email?: string): Promise<Library> {
-    const library = await this.store.read();
+    let library = await this.store.read();
+    if (library.entries.some((e) => e.onWatchlist && !e.wantedBy)) {
+      // Watchlists became personal. Nobody knows who added the old films: they go to the starting group's
+      // people, or to everybody where there is no such group.
+      library = await this.save((current) => {
+        const family = current.groups?.find((g) => g.id === 'family')?.memberIds;
+        const everybody = family ?? current.members.map((m) => m.id);
+        for (const entry of current.entries) {
+          if (entry.onWatchlist && !entry.wantedBy) entry.wantedBy = [...everybody];
+        }
+      });
+    }
     const settings = signInSettings();
     const missing = !library.groups || library.groups.some((g) => !g.code);
     if (!email || !settings || !missing) return library;
@@ -92,11 +104,15 @@ export class LibraryService {
     // Only the people this account may see, and what they said. Notes are private: just your own.
     const mine = owners[email];
     const seen = this.visibleTo(library, email);
+    const everybody = members.map((m) => m.id);
     const visible = entries.flatMap(({ notes, ratings, ...entry }) => {
       const shown = Object.fromEntries(Object.entries(ratings).filter(([id]) => seen.has(id)));
       const note = notes && mine && notes[mine] ? { notes: { [mine]: notes[mine] } } : {};
-      const keep = entry.onWatchlist || Object.keys(shown).length > 0 || 'notes' in note;
-      return keep ? [{ ...entry, ratings: shown, ...note }] : [];
+      // Only the watchlists of people this account may see.
+      const wantedBy = wanters(entry as LibraryEntry, everybody).filter((id) => seen.has(id));
+      const onWatchlist = wantedBy.length > 0;
+      const keep = onWatchlist || Object.keys(shown).length > 0 || 'notes' in note;
+      return keep ? [{ ...entry, onWatchlist, wantedBy, ratings: shown, ...note }] : [];
     });
     return {
       members: members.filter((m) => seen.has(m.id)),
@@ -294,12 +310,19 @@ export class LibraryService {
     return id;
   }
 
-  setWatchlist(filmId: number, film: unknown, onWatchlist: unknown): Promise<Library> {
+  /** Puts a film on one person's watchlist, or takes it off. With sign-in, always the account's own. */
+  setWatchlist(filmId: number, film: unknown, onWatchlist: unknown, memberId: unknown, email?: string): Promise<Library> {
     if (typeof onWatchlist !== 'boolean') {
       throw new BadRequestException('onWatchlist must be true or false.');
     }
-    return this.updateEntry(filmId, film, (entry) => {
-      entry.onWatchlist = onWatchlist;
+    return this.updateEntry(filmId, film, (entry, library) => {
+      const who = email ? library.owners?.[email] : memberId;
+      if (typeof who !== 'string' || !library.members.some((m) => m.id === who)) {
+        throw new BadRequestException('Choose who you are first.');
+      }
+      const others = wanters(entry, library.members.map((m) => m.id)).filter((id) => id !== who);
+      entry.wantedBy = onWatchlist ? [...others, who] : others;
+      entry.onWatchlist = entry.wantedBy.length > 0;
     });
   }
 

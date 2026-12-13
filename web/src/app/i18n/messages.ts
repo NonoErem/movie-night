@@ -76,6 +76,7 @@ const EN = {
 
   onWatchlist: 'On watchlist ✓',
   addToWatchlist: 'Add to watchlist',
+  alsoWantedBy: (names: string) => `On the watchlist of ${names}`,
   yourRating: (title: string) => `Your rating for ${title}`,
   outOf: (stars: number, max: number) => `${stars} out of ${max}`,
   chooseToRate: 'Choose who you are to rate.',
@@ -158,6 +159,7 @@ const FR_ERRORS: Record<string, string> = {
   'Only the person who made this group can delete it.': 'Seule la personne qui a créé ce groupe peut le supprimer.',
   'Unknown group.': 'Groupe inconnu.',
   'Unknown film.': 'Film inconnu.',
+  'Choose who you are first.': 'Choisissez d’abord qui vous êtes.',
   'Search is limited to 100 characters.': 'La recherche est limitée à 100 caractères.',
   'Too many requests. Wait a little and try again.': 'Trop de demandes. Attendez un peu avant de réessayer.',
   'Choose who is watching.': 'Choisissez qui regarde.',
@@ -253,6 +255,7 @@ const FR: Messages = {
 
   onWatchlist: 'Dans la liste ✓',
   addToWatchlist: 'Ajouter à la liste',
+  alsoWantedBy: (names: string) => `Dans la liste de ${names}`,
   yourRating: (title) => `Votre note pour ${title}`,
   outOf: (stars, max) => `${stars} sur ${max}`,
   chooseToRate: 'Choisissez qui vous êtes pour noter.',

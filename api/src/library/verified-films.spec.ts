@@ -21,7 +21,7 @@ describe('film details with a film database', () => {
       ),
     );
     vi.stubGlobal('fetch', asked);
-    const library: Library = { members: [], entries: [] };
+    const library: Library = { members: [{ id: 'm', name: 'Sam' }], entries: [] };
     const store = {
       read: async () => structuredClone(library),
       update: async (change: (l: Library) => void) => {
@@ -34,7 +34,7 @@ describe('film details with a film database', () => {
 
   it('saves what the database says, not what the browser sent', async () => {
     const { service, library, asked } = setUp();
-    await service.setWatchlist(11, fake, true);
+    await service.setWatchlist(11, fake, true, 'm');
     expect(library.entries[0].film).toEqual({
       id: 11,
       title: 'Star Wars',
@@ -44,21 +44,21 @@ describe('film details with a film database', () => {
     });
 
     // Once saved, the film is not changed by later requests, nor fetched again.
-    await service.setWatchlist(11, fake, true);
+    await service.setWatchlist(11, fake, true, 'm');
     expect(library.entries[0].film.title).toBe('Star Wars');
     expect(asked).toHaveBeenCalledTimes(1);
   });
 
   it('refuses a film the database does not know', async () => {
     const { service, library } = setUp(404);
-    await expect(service.setWatchlist(11, fake, true)).rejects.toThrow('Unknown film.');
-    await expect(service.setWatchlist(-999, { ...fake, id: -999 }, true)).rejects.toThrow('Unknown film.');
+    await expect(service.setWatchlist(11, fake, true, 'm')).rejects.toThrow('Unknown film.');
+    await expect(service.setWatchlist(-999, { ...fake, id: -999 }, true, 'm')).rejects.toThrow('Unknown film.');
     expect(library.entries).toEqual([]);
   });
 
   it('saves nothing while the database is down', async () => {
     const { service, library } = setUp(500);
-    await expect(service.setWatchlist(11, fake, true)).rejects.toThrow('not responding');
+    await expect(service.setWatchlist(11, fake, true, 'm')).rejects.toThrow('not responding');
     expect(library.entries).toEqual([]);
   });
 });

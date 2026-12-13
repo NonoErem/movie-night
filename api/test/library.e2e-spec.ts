@@ -42,14 +42,14 @@ describe('Library API (e2e)', () => {
     const url = 'https://image.tmdb.org/t/p/w342/abc123.jpg';
     const other = { ...film, id: -2 };
     const save = (extra: object) =>
-      http().put('/api/library/films/-2/watchlist').send({ film: { ...other, ...extra }, onWatchlist: true }).expect(200);
+      http().put('/api/library/films/-2/watchlist').send({ film: { ...other, ...extra }, onWatchlist: true, memberId }).expect(200);
     const stored = (body: { entries: { film: { id: number; posterUrl?: string } }[] }) =>
       body.entries.find((e) => e.film.id === -2)!.film.posterUrl;
 
     expect(stored((await save({ posterUrl: 'https://evil.example/x.jpg' })).body)).toBeUndefined();
     expect(stored((await save({ posterUrl: url })).body)).toBe(url);
     expect(stored((await save({})).body)).toBe(url);
-    await http().put('/api/library/films/-2/watchlist').send({ film: other, onWatchlist: false }).expect(200);
+    await http().put('/api/library/films/-2/watchlist').send({ film: other, onWatchlist: false, memberId }).expect(200);
   });
 
   it('stores a note, replaces it, and drops the film once nothing is left', async () => {
@@ -70,19 +70,19 @@ describe('Library API (e2e)', () => {
 
   it('stores ratings and the watchlist, then drops unused films', async () => {
     const rating = `/api/library/films/-1/ratings/${memberId}`;
-    await http().put('/api/library/films/-1/watchlist').send({ film, onWatchlist: true }).expect(200);
+    await http().put('/api/library/films/-1/watchlist').send({ film, onWatchlist: true, memberId }).expect(200);
     await http().put(rating).send({ film, stars: 4 }).expect(200);
 
     const saved = await http().get('/api/library').expect(200);
-    expect(saved.body.entries).toEqual([{ film, onWatchlist: true, ratings: { [memberId]: 4 } }]);
+    expect(saved.body.entries).toEqual([{ film, onWatchlist: true, wantedBy: [memberId], ratings: { [memberId]: 4 } }]);
 
     await http().put(rating).send({ film, stars: null }).expect(200);
-    const res = await http().put('/api/library/films/-1/watchlist').send({ film, onWatchlist: false });
+    const res = await http().put('/api/library/films/-1/watchlist').send({ film, onWatchlist: false, memberId });
     expect(res.body.entries).toEqual([]);
   });
 
   it('suggests from the watchlist for the people watching', async () => {
-    await http().put('/api/library/films/-1/watchlist').send({ film, onWatchlist: true }).expect(200);
+    await http().put('/api/library/films/-1/watchlist').send({ film, onWatchlist: true, memberId }).expect(200);
     const res = await http().get(`/api/recommendations?members=${memberId}`).expect(200);
     expect(res.body.suggestions[0].film.title).toBe('Spirited Away');
     await http().get('/api/recommendations').expect(400);
@@ -124,6 +124,6 @@ describe('Library API (e2e)', () => {
   it('rejects bad input', async () => {
     await http().put(`/api/library/films/-1/ratings/${memberId}`).send({ film, stars: 8 }).expect(400);
     await http().put('/api/library/films/-1/ratings/nobody').send({ film, stars: 3 }).expect(404);
-    await http().put('/api/library/films/-2/watchlist').send({ film, onWatchlist: true }).expect(400);
+    await http().put('/api/library/films/-2/watchlist').send({ film, onWatchlist: true, memberId }).expect(400);
   });
 });

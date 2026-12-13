@@ -25,6 +25,10 @@ describe('Choosing a language', () => {
 
   it('shows a film in French, and still saves the English one', async () => {
     TestBed.inject(LanguageService).select('fr');
+    const library = TestBed.inject(LibraryService);
+    library.selectMember('a');
+    library.load();
+    TestBed.inject(HttpTestingController).expectOne('/api/library').flush({ members: [{ id: 'a', name: 'Sam' }], entries: [] });
     const { fixture, text, http } = await card();
 
     http
@@ -37,7 +41,7 @@ describe('Choosing a language', () => {
     expect(text()).toContain('Ajouter à la liste');
 
     TestBed.inject(LibraryService).setWatchlist(film, true);
-    expect(http.expectOne('/api/library/films/9/watchlist').request.body.film).toEqual(film);
+    expect(http.expectOne('/api/library/films/9/watchlist').request.body).toEqual({ film, onWatchlist: true, memberId: 'a' });
   });
 
   it('asks for no translation in English, and remembers the choice', async () => {

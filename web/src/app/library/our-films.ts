@@ -25,5 +25,9 @@ export class OurFilms {
     this.library.load();
   }
 
-  protected readonly watchlist = computed(() => this.library.entries().filter((e) => e.onWatchlist));
+  /** Films that someone shown (your group and you, or everybody) wants to watch. */
+  protected readonly watchlist = computed(() => {
+    const shown = new Set(this.library.members().map((m) => m.id));
+    return this.library.entries().filter((e) => this.library.wanters(e).some((id) => shown.has(id)));
+  });
 }

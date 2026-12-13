@@ -11,7 +11,10 @@ export interface Member {
 
 export interface LibraryEntry {
   film: Film;
+  /** Somebody you can see wants to watch it. */
   onWatchlist: boolean;
+  /** Who put it on their watchlist: only people you can see. Missing from older servers. */
+  wantedBy?: string[];
   ratings: Record<string, number>;
   /** Your own note, if you wrote one. Other people's are never sent. */
   notes?: Record<string, string>;
@@ -152,9 +155,17 @@ export class LibraryService {
     return this.entries().find((e) => e.film.id === filmId);
   }
 
+  /** Your own watchlist. With sign-in the API always uses the account's person. */
   setWatchlist(film: Film, onWatchlist: boolean): void {
+    const member = this.currentMember();
+    if (!member) return;
     const url = `/api/library/films/${film.id}/watchlist`;
-    this.apply(this.http.put<Library>(url, { film, onWatchlist }));
+    this.apply(this.http.put<Library>(url, { film, onWatchlist, memberId: member.id }));
+  }
+
+  /** Who wants a film. An entry from an older server counts as wanted by everybody shown. */
+  wanters(entry: LibraryEntry): string[] {
+    return entry.wantedBy ?? (entry.onWatchlist ? this.everyone().map((m) => m.id) : []);
   }
 
   rate(film: Film, stars: number | null): void {
