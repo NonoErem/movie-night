@@ -2,9 +2,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { FilmsService } from './films.service.js';
 
 describe('FilmsService', () => {
-  const service = new FilmsService();
+  // A new service for each test: it remembers what TMDB said.
+  let service: FilmsService;
 
-  beforeEach(() => vi.stubEnv('TMDB_READ_TOKEN', ''));
+  beforeEach(() => {
+    vi.stubEnv('TMDB_READ_TOKEN', '');
+    service = new FilmsService();
+  });
   afterEach(() => {
     vi.unstubAllEnvs();
     vi.unstubAllGlobals();
@@ -42,7 +46,7 @@ describe('FilmsService', () => {
 
   it('lists the films most people have seen, page by page', async () => {
     vi.stubEnv('TMDB_READ_TOKEN', 'test-token');
-    const fake = vi.fn().mockResolvedValue(Response.json({ results: [{ id: 155, title: 'The Dark Knight', release_date: '2008-07-16', overview: 'Batman.', genre_ids: [80] }] }));
+    const fake = vi.fn(async () => Response.json({ results: [{ id: 155, title: 'The Dark Knight', release_date: '2008-07-16', overview: 'Batman.', genre_ids: [80] }] }));
     vi.stubGlobal('fetch', fake);
 
     const result = await service.wellKnown(3);
@@ -76,11 +80,34 @@ describe('FilmsService', () => {
     expect(fake.mock.calls.length).toBe(before + 1);
   });
 
+  it('lists famous films of one genre, and says which saga each film is in', async () => {
+    vi.stubEnv('TMDB_READ_TOKEN', 'test-token');
+    const fake = vi.fn(async (url: URL) => {
+      if (url.pathname === '/3/movie/671') return Response.json({ id: 671, belongs_to_collection: { id: 1241 } });
+      if (url.pathname.startsWith('/3/movie/')) return Response.json({ id: 1, belongs_to_collection: null });
+      if (url.searchParams.has('with_keywords')) return Response.json({ results: [] });
+      return Response.json({ results: [{ id: 671, title: 'Harry Potter' }, { id: 1, title: 'Amélie' }] });
+    });
+    vi.stubGlobal('fetch', fake);
+
+    const result = await service.wellKnown(1, 'famous', 'Fantasy');
+    const list = fake.mock.calls.map(([url]) => url).find((url) => url.pathname === '/3/discover/movie' && !url.searchParams.has('with_keywords'))!;
+    expect(list.searchParams.get('with_genres')).toBe('14');
+    expect(result.films.map((film) => [film.title, film.collection])).toEqual([['Harry Potter', 1241], ['Amélie', undefined]]);
+
+    // Sagas are remembered.
+    const details = () => fake.mock.calls.filter(([url]) => url.pathname.startsWith('/3/movie/')).length;
+    const before = details();
+    await service.wellKnown(1, 'famous', 'Fantasy');
+    expect(details()).toBe(before);
+  });
+
   it('offers the samples once without a token', async () => {
     vi.stubEnv('TMDB_READ_TOKEN', '');
     expect((await service.wellKnown(1)).films.length).toBeGreaterThan(0);
     expect((await service.wellKnown(2)).films).toEqual([]);
     expect((await service.wellKnown(1, 'lesser')).films).toEqual([]);
+    expect((await service.wellKnown(1, 'famous', 'Horror')).films).toEqual([]);
   });
 
   it('tries again when the connection is dropped', async () => {

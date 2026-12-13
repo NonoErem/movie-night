@@ -46,6 +46,7 @@ describe('Taste profile', () => {
     expect(await serve([film(1), film(2), film(3)])).toEqual([
       '/api/films/well-known?page=1&kind=famous',
       '/api/films/well-known?page=1&kind=lesser',
+      '/api/films/well-known?page=1&genre=Comedy',
     ]);
     expect(title()).toBe('Film 1');
     expect(element.textContent).toContain('0 of 10 rated');
@@ -156,5 +157,18 @@ describe('Taste profile', () => {
     element.querySelector<HTMLButtonElement>('.rated li [aria-label="6 out of 7"]')!.click();
     const save = http.expectOne('/api/library/films/-3/ratings/a');
     expect(save.request.body.stars).toBe(6);
+  });
+
+  it('shows at most two films of one saga', async () => {
+    const saga = (id: number) => ({ ...film(id), collection: 1241 });
+    const { fixture, button, title, serve } = await open();
+    await serve([saga(1), saga(2), saga(3), film(4)]);
+    expect(title()).toBe('Film 1');
+    button('Haven’t seen it / Don’t remember').click();
+    await fixture.whenStable();
+    expect(title()).toBe('Film 2');
+    button('Haven’t seen it / Don’t remember').click();
+    await fixture.whenStable();
+    expect(title()).toBe('Film 4');
   });
 });

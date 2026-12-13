@@ -58,6 +58,8 @@ export class FilmsService {
   private readonly translated = new Map<string, FilmTranslation>();
   /** Ids of superhero films, fetched once. */
   private superheroIds?: Promise<Set<number>>;
+  /** The saga of each film asked about, or null for none. */
+  private readonly collections = new Map<number, number | null>();
 
   async search(query: string): Promise<FilmSearchResult> {
     const token = process.env.TMDB_READ_TOKEN;
@@ -112,12 +114,16 @@ export class FilmsService {
 
   /**
    * Films to rate when building a taste profile. 'famous': the most voted on TMDB first, which most
-   * people have seen. 'lesser': well liked, with fewer votes. Superhero films are tagged, so the
-   * profile can show fewer of them to people who skip them. Without a token, the samples, once.
+   * people have seen. 'lesser': well liked, with fewer votes. With a genre, only films of that genre,
+   * so the profile can cover genres the most famous films leave out. Superhero films are tagged and
+   * each film says its saga, so the profile can avoid showing a whole saga. Without a token, the
+   * samples, once.
    */
-  async wellKnown(page: number, kind: WellKnownKind = 'famous'): Promise<FilmSearchResult> {
+  async wellKnown(page: number, kind: WellKnownKind = 'famous', genre?: string): Promise<FilmSearchResult> {
     const token = process.env.TMDB_READ_TOKEN;
-    if (!token) return { source: 'sample', films: page === 1 && kind === 'famous' ? SAMPLE_FILMS : [] };
+    if (!token) {
+      return { source: 'sample', films: page === 1 && kind === 'famous' && !genre ? SAMPLE_FILMS : [] };
+    }
 
     const url = new URL('https://api.themoviedb.org/3/discover/movie');
     url.searchParams.set('sort_by', 'vote_count.desc');
@@ -127,11 +133,33 @@ export class FilmsService {
       url.searchParams.set('vote_count.lte', '6000');
       url.searchParams.set('vote_average.gte', '7');
     }
+    if (genre) {
+      url.searchParams.set('with_genres', genreIds([genre]).join(','));
+      // Known enough that people may have seen them.
+      if (kind === 'famous') url.searchParams.set('vote_count.gte', '500');
+    }
     const [films, superheroes] = await Promise.all([this.fetchTmdb(url, token), this.superheroes(token)]);
+    const sagas = await Promise.all(films.map((film) => this.collectionOf(film.id, token)));
     return {
       source: 'tmdb',
-      films: films.map((film) => (superheroes.has(film.id) ? { ...film, tags: ['Superhero'] } : film)),
+      films: films.map((film, i) => ({
+        ...film,
+        ...(superheroes.has(film.id) && { tags: ['Superhero'] }),
+        ...(sagas[i] && { collection: sagas[i] }),
+      })),
     };
+  }
+
+  /** The saga a film belongs to, from its full description. Undefined if TMDB fails: asked again next time. */
+  private async collectionOf(id: number, token: string): Promise<number | null | undefined> {
+    if (this.collections.has(id)) return this.collections.get(id);
+    const response = await fetchRetrying(new URL(`https://api.themoviedb.org/3/movie/${id}`), token);
+    if (!response?.ok) return undefined;
+    const movie = (await response.json()) as { belongs_to_collection?: { id: number } | null };
+    if (this.collections.size >= MAX_CACHED) this.collections.clear();
+    const saga = movie.belongs_to_collection?.id ?? null;
+    this.collections.set(id, saga);
+    return saga;
   }
 
   /** Superhero films with enough votes to be in the taste profile. Empty if TMDB fails: tried again next time. */

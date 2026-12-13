@@ -90,8 +90,10 @@ and suggestions only count the watchlists of the people watching.
 
 ### Build your taste profile
 
-New here? Open **Taste**. It shows films one at a time: mostly the most watched, with a less famous one every third
-film. Click a star to rate one, or **Haven't seen it / Don't remember** to skip it (this device remembers, so it will
+New here? Open **Taste**. It shows films one at a time: mostly the most watched, mixed with less famous ones and
+well-known films of one genre after another (comedy, animation, horror, romance…). To learn your taste quickly it
+looks for variety: genres you have seen little of come first, and it never shows more than two films of one saga, such
+as Harry Potter. Click a star to rate one, or **Haven't seen it / Don't remember** to skip it (this device remembers, so it will
 not come back). Skip a kind of film a few times, such as superhero films or a genre, and it comes up less; rate some
 again and it comes back. A bar shows how many you have
 rated; at 10, your profile is ready and suggestions know your taste. You can keep going with **Rate more films**.

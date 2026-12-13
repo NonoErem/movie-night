@@ -8,23 +8,35 @@ import { FilmTextService } from '../i18n/film-text.service';
 import { LanguageService } from '../i18n/language.service';
 import { LibraryService } from '../library/library.service';
 import { MAX_STARS } from '../library/rating';
-import { SkipCounts, TagCount, counted, interleave, pickNext } from './taste-learning';
+import { SkipCounts, TagCount, counted, interleave, pickNext, withoutFullSagas } from './taste-learning';
 
 /** Films to rate before suggestions know someone's taste. */
 export const GOAL = 10;
 /** The API offers this many pages of each kind of film. */
 const LAST_PAGE = 25;
 /** Fetch more films when fewer than this are left to choose from, so better ones can come up. */
-const MIN_CHOICE = 15;
+const MIN_CHOICE = 30;
+/**
+ * Genres the most famous films leave out or show little of. Each fetch adds famous films of the
+ * next one, so a profile sees a few of each.
+ */
+export const GENRES_TO_EXPLORE = [
+  'Comedy', 'Animation', 'Horror', 'Romance', 'Drama', 'Crime', 'Family', 'Thriller', 'Western',
+  'War', 'Documentary', 'Music', 'Mystery', 'History', 'Fantasy', 'Science Fiction',
+];
+/** Pages of one genre to go through: after that, it is left to the other lists. */
+const GENRE_PAGES = 3;
 const UNSEEN_KEY = (memberId: string) => `movie-night.unseen.${memberId}`;
 const SKIPS_KEY = (memberId: string) => `movie-night.taste-skips.${memberId}`;
 
 type Kind = 'famous' | 'lesser';
 
 /**
- * One film at a time: rate it, or say you have not seen it, until GOAL films are rated. Mostly
- * famous films, with some less famous ones. Kinds of film someone keeps skipping (superhero films,
- * a genre) come up less. Skipped films and what was learned from them stay on this device.
+ * One film at a time: rate it, or say you have not seen it, until GOAL films are rated. Famous
+ * films, mixed with less famous ones and famous films of one genre after another. To build a broad
+ * profile, genres shown little come forward, no saga shows more than twice, and kinds of film
+ * someone keeps skipping (superhero films, a genre) come up less. Skipped films and what was
+ * learned from them stay on this device.
  */
 @Component({
   selector: 'app-taste-profile',
@@ -44,6 +56,9 @@ export class TasteProfile {
   private readonly films = signal<Film[]>([]);
   private readonly pages: Record<Kind, number> = { famous: 0, lesser: 0 };
   private readonly finished: Record<Kind, boolean> = { famous: false, lesser: false };
+  /** How many pages of each genre were fetched, and which genre comes next. */
+  private readonly genrePages: Record<string, number> = {};
+  private genreTurn = 0;
   protected readonly loading = signal(false);
   protected readonly failed = signal(false);
   protected readonly noMore = signal(false);
@@ -95,9 +110,9 @@ export class TasteProfile {
     if (!me) return [];
     const answered = this.answered();
     const unseen = this.unseen();
-    return this.films().filter(
-      (f) => !answered.has(f.id) && !unseen.has(f.id) && !this.library.entry(f.id)?.ratings[me.id],
-    );
+    const done = (f: Film) => answered.has(f.id) || unseen.has(f.id) || !!this.library.entry(f.id)?.ratings[me.id];
+    const films = this.films();
+    return withoutFullSagas(films.filter((f) => !done(f)), films.filter(done));
   });
 
   protected readonly shown = computed(() => {
@@ -175,31 +190,62 @@ export class TasteProfile {
     this.current.set(undefined);
   }
 
-  /** The next page of each kind of film that has more. */
+  /** The genre to explore next, with pages left, if any. */
+  private nextGenre(): string | undefined {
+    for (let i = 0; i < GENRES_TO_EXPLORE.length; i++) {
+      const genre = GENRES_TO_EXPLORE[(this.genreTurn + i) % GENRES_TO_EXPLORE.length];
+      if ((this.genrePages[genre] ?? 0) < GENRE_PAGES) {
+        this.genreTurn += i + 1;
+        return genre;
+      }
+    }
+    return undefined;
+  }
+
+  /** The next page of each kind of film that has more, and of the next genre. */
   private loadMore(): void {
     const kinds = (['famous', 'lesser'] as const).filter((kind) => !this.finished[kind]);
-    if (!kinds.length) {
+    const genre = this.nextGenre();
+    if (!kinds.length && !genre) {
       this.noMore.set(true);
       return;
     }
     this.loading.set(true);
-    const requests = kinds.map((kind) =>
-      this.http
-        .get<FilmSearchResult>(`/api/films/well-known?page=${this.pages[kind] + 1}&kind=${kind}${this.filmText.langParam()}`)
-        .pipe(map((result) => [kind, this.filmText.remember(result).films] as const)),
-    );
+    const lang = this.filmText.langParam();
+    const fetch = (url: string) =>
+      this.http.get<FilmSearchResult>(url).pipe(map((result) => this.filmText.remember(result).films));
+    const requests = [
+      ...kinds.map((kind) =>
+        fetch(`/api/films/well-known?page=${this.pages[kind] + 1}&kind=${kind}${lang}`).pipe(
+          map((films) => [kind, films] as const),
+        ),
+      ),
+      ...(genre
+        ? [
+            fetch(
+              `/api/films/well-known?page=${(this.genrePages[genre] ?? 0) + 1}&genre=${encodeURIComponent(genre)}${lang}`,
+            ).pipe(map((films) => ['genre', films] as const)),
+          ]
+        : []),
+    ];
     forkJoin(requests).subscribe({
       next: (results) => {
-        const fetched: Record<Kind, Film[]> = { famous: [], lesser: [] };
+        const fetched: Record<Kind | 'genre', Film[]> = { famous: [], lesser: [], genre: [] };
         for (const [kind, films] of results) {
+          fetched[kind] = films;
+          if (kind === 'genre') {
+            // No films left of this genre: it is done.
+            this.genrePages[genre!] = films.length ? (this.genrePages[genre!] ?? 0) + 1 : GENRE_PAGES;
+            continue;
+          }
           this.pages[kind]++;
           if (!films.length || this.pages[kind] >= LAST_PAGE) this.finished[kind] = true;
-          fetched[kind] = films;
         }
         const known = new Set(this.films().map((f) => f.id));
-        const fresh = interleave(fetched.famous, fetched.lesser).filter((f) => !known.has(f.id) && known.add(f.id));
+        const fresh = interleave(fetched.famous, fetched.lesser, fetched.genre).filter(
+          (f) => !known.has(f.id) && known.add(f.id),
+        );
         this.films.update((list) => [...list, ...fresh]);
-        if (this.finished.famous && this.finished.lesser) this.noMore.set(true);
         this.loading.set(false);
       },
       error: () => {
