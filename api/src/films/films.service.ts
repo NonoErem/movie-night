@@ -20,6 +20,13 @@ const normalize = (text: string) =>
 
 /** Translations kept in memory, so TMDB is asked once for each film. */
 const MAX_CACHED = 5000;
+/** TMDB's "superhero" keyword. */
+const SUPERHERO_KEYWORD = '9715';
+/** Pages of superhero films to know about: the taste profile's films all have many votes. */
+const SUPERHERO_PAGES = 15;
+
+/** Which films the taste profile offers: the most watched, or well liked but less famous. */
+export type WellKnownKind = 'famous' | 'lesser';
 
 const ATTEMPTS = 5;
 const RETRY_MS = 300;
@@ -49,6 +56,8 @@ const toFilm = (movie: TmdbMovie): Film => ({
 @Injectable()
 export class FilmsService {
   private readonly translated = new Map<string, FilmTranslation>();
+  /** Ids of superhero films, fetched once. */
+  private superheroIds?: Promise<Set<number>>;
 
   async search(query: string): Promise<FilmSearchResult> {
     const token = process.env.TMDB_READ_TOKEN;
@@ -102,17 +111,47 @@ export class FilmsService {
   }
 
   /**
-   * Films most people have seen, to rate when building a taste profile: the most voted on TMDB first.
-   * Without a token, the samples, on the first page only.
+   * Films to rate when building a taste profile. 'famous': the most voted on TMDB first, which most
+   * people have seen. 'lesser': well liked, with fewer votes. Superhero films are tagged, so the
+   * profile can show fewer of them to people who skip them. Without a token, the samples, once.
    */
-  async wellKnown(page: number): Promise<FilmSearchResult> {
+  async wellKnown(page: number, kind: WellKnownKind = 'famous'): Promise<FilmSearchResult> {
     const token = process.env.TMDB_READ_TOKEN;
-    if (!token) return { source: 'sample', films: page === 1 ? SAMPLE_FILMS : [] };
+    if (!token) return { source: 'sample', films: page === 1 && kind === 'famous' ? SAMPLE_FILMS : [] };
 
     const url = new URL('https://api.themoviedb.org/3/discover/movie');
     url.searchParams.set('sort_by', 'vote_count.desc');
     url.searchParams.set('page', String(page));
-    return { source: 'tmdb', films: await this.fetchTmdb(url, token) };
+    if (kind === 'lesser') {
+      url.searchParams.set('vote_count.gte', '1500');
+      url.searchParams.set('vote_count.lte', '6000');
+      url.searchParams.set('vote_average.gte', '7');
+    }
+    const [films, superheroes] = await Promise.all([this.fetchTmdb(url, token), this.superheroes(token)]);
+    return {
+      source: 'tmdb',
+      films: films.map((film) => (superheroes.has(film.id) ? { ...film, tags: ['Superhero'] } : film)),
+    };
+  }
+
+  /** Superhero films with enough votes to be in the taste profile. Empty if TMDB fails: tried again next time. */
+  private superheroes(token: string): Promise<Set<number>> {
+    this.superheroIds ??= (async () => {
+      const page = (number: number) => {
+        const url = new URL('https://api.themoviedb.org/3/discover/movie');
+        url.searchParams.set('with_keywords', SUPERHERO_KEYWORD);
+        url.searchParams.set('sort_by', 'vote_count.desc');
+        url.searchParams.set('vote_count.gte', '1000');
+        url.searchParams.set('page', String(number));
+        return this.fetchTmdb(url, token);
+      };
+      const pages = await Promise.all(Array.from({ length: SUPERHERO_PAGES }, (_, i) => page(i + 1)));
+      return new Set(pages.flat().map((film) => film.id));
+    })().catch(() => {
+      this.superheroIds = undefined;
+      return new Set<number>();
+    });
+    return this.superheroIds;
   }
 
   /** The poster of a saved film. Sample films are looked up by title and year. */

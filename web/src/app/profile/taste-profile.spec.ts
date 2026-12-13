@@ -5,7 +5,7 @@ import { provideRouter } from '@angular/router';
 import { LibraryService } from '../library/library.service';
 import { TasteProfile } from './taste-profile';
 
-const film = (id: number) => ({ id: -id, title: `Film ${id}`, year: 2000, overview: '', genres: [] });
+const film = (id: number, tags?: string[]) => ({ id: -id, title: `Film ${id}`, year: 2000, overview: '', genres: [], tags });
 const me = { id: 'a', name: 'Sam' };
 const rated = (count: number) =>
   Array.from({ length: count }, (_, i) => ({ film: film(100 + i), onWatchlist: false, ratings: { a: 5 } }));
@@ -29,13 +29,24 @@ describe('Taste profile', () => {
     const element: HTMLElement = fixture.nativeElement;
     const button = (label: string) => [...element.querySelectorAll('button')].find((b) => b.textContent!.trim() === label)!;
     const title = () => element.querySelector('h3')?.textContent;
-    return { http, fixture, element, button, title };
+    /** Answers the waiting request for each kind of film, and says which were asked for. */
+    const serve = async (famous: object[], lesser: object[] = []) => {
+      const requests = http.match((r) => r.url.startsWith('/api/films/well-known'));
+      for (const request of requests) {
+        request.flush({ source: 'tmdb', films: request.request.url.endsWith('kind=lesser') ? lesser : famous });
+      }
+      await fixture.whenStable();
+      return requests.map((r) => r.request.url);
+    };
+    return { http, fixture, element, button, title, serve };
   }
 
   it('shows one film at a time: a rating saves and moves on, so does "Haven’t seen it"', async () => {
-    const { http, fixture, element, button, title } = await open();
-    http.expectOne('/api/films/well-known?page=1').flush({ source: 'tmdb', films: [film(1), film(2), film(3)] });
-    await fixture.whenStable();
+    const { http, fixture, element, button, title, serve } = await open();
+    expect(await serve([film(1), film(2), film(3)])).toEqual([
+      '/api/films/well-known?page=1&kind=famous',
+      '/api/films/well-known?page=1&kind=lesser',
+    ]);
     expect(title()).toBe('Film 1');
     expect(element.textContent).toContain('0 of 10 rated');
 
@@ -47,36 +58,47 @@ describe('Taste profile', () => {
     expect(title()).toBe('Film 2');
     expect(element.textContent).toContain('1 of 10 rated');
 
-    button('Haven’t seen it').click();
+    button('Haven’t seen it / Don’t remember').click();
     await fixture.whenStable();
     expect(title()).toBe('Film 3');
     expect(JSON.parse(localStorage.getItem('movie-night.unseen.a')!)).toEqual([-2]);
   });
 
-  it('skips films already rated or not seen, and fetches more when it runs out', async () => {
+  it('skips films already rated or not seen, mixes in less famous films and fetches more', async () => {
     localStorage.setItem('movie-night.unseen.a', JSON.stringify([-2]));
-    const { http, fixture, button, title } = await open([{ film: film(1), onWatchlist: false, ratings: { a: 4 } }]);
-    http.expectOne('/api/films/well-known?page=1').flush({ source: 'tmdb', films: [film(1), film(2), film(3)] });
+    const { fixture, button, title, serve } = await open([{ film: film(1), onWatchlist: false, ratings: { a: 4 } }]);
+    await serve([film(1), film(2), film(3)], [film(7)]);
+    expect(title()).toBe('Film 7');
+
+    expect(await serve([film(4)], [])).toContain('/api/films/well-known?page=2&kind=lesser');
+    button('Haven’t seen it / Don’t remember').click();
     await fixture.whenStable();
     expect(title()).toBe('Film 3');
-
-    button('Haven’t seen it').click();
-    await fixture.whenStable();
-    http.expectOne('/api/films/well-known?page=2').flush({ source: 'tmdb', films: [film(4)] });
+    button('Haven’t seen it / Don’t remember').click();
     await fixture.whenStable();
     expect(title()).toBe('Film 4');
   });
 
+  it('shows superhero films later after a few are skipped', async () => {
+    const hero = (id: number) => film(id, ['Superhero']);
+    const { fixture, button, title, serve } = await open();
+    await serve([hero(1), hero(2), hero(3), hero(4), ...[5, 6, 7, 8, 9, 10].map((id) => film(id))]);
+    for (const id of [1, 2]) {
+      expect(title()).toBe(`Film ${id}`);
+      button('Haven’t seen it / Don’t remember').click();
+      await fixture.whenStable();
+    }
+    expect(title()).toBe('Film 5');
+    expect(JSON.parse(localStorage.getItem('movie-night.taste-skips.a')!).Superhero).toEqual({ rated: 0, skipped: 2 });
+  });
+
   it('says the profile is ready at ten ratings, and lets you carry on', async () => {
-    const { http, fixture, element, button, title } = await open(rated(10));
-    http.match(() => true).forEach((r) => r.flush({ source: 'tmdb', films: [film(1)] }));
-    await fixture.whenStable();
+    const { fixture, element, button, title, serve } = await open(rated(10));
+    await serve([film(1)]);
     expect(element.textContent).toContain('Your taste profile is ready');
     expect(title()).toBeUndefined();
 
     button('Rate more films').click();
-    await fixture.whenStable();
-    http.match(() => true).forEach((r) => r.flush({ source: 'tmdb', films: [film(1)] }));
     await fixture.whenStable();
     expect(title()).toBe('Film 1');
   });

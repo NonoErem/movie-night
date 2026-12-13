@@ -22,14 +22,17 @@ export class FilmsController {
     return this.films.search(query);
   }
 
-  /** GET /api/films/well-known?page=2: films most people have seen, for a taste profile. */
+  /** GET /api/films/well-known?page=2&kind=lesser: films to rate for a taste profile. */
   @Get('well-known')
-  wellKnown(@Query('page') page: unknown): Promise<FilmSearchResult> {
+  wellKnown(@Query('page') page: unknown, @Query('kind') kind: unknown): Promise<FilmSearchResult> {
     const number = typeof page === 'string' && /^\d{1,2}$/.test(page) ? Number(page) : NaN;
     if (!(number >= 1 && number <= MAX_PAGE)) {
       throw new BadRequestException(`Page must be a number from 1 to ${MAX_PAGE}.`);
     }
-    return this.films.wellKnown(number);
+    if (kind !== undefined && kind !== 'famous' && kind !== 'lesser') {
+      throw new BadRequestException('Kind must be famous or lesser.');
+    }
+    return this.films.wellKnown(number, kind);
   }
 
   /** GET /api/films/translations?lang=fr&ids=11,12 */

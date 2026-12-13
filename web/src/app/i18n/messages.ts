@@ -38,7 +38,7 @@ const EN = {
   profileIntro: (goal: number) =>
     `Rate films you have seen, so suggestions learn what you like. Rate ${goal} to get started.`,
   profileProgress: (count: number, goal: number) => `${count} of ${goal} rated`,
-  notSeen: 'Haven’t seen it',
+  notSeen: 'Haven’t seen it / Don’t remember',
   profileDone: 'Your taste profile is ready: suggestions on Tonight now take it into account.',
   goToTonight: 'Go to Tonight',
   rateMore: 'Rate more films',
@@ -230,7 +230,7 @@ const FR: Messages = {
   profileIntro: (goal) =>
     `Notez des films que vous avez vus, pour que les suggestions apprennent ce que vous aimez. Notez-en ${goal} pour commencer.`,
   profileProgress: (count, goal) => `${count} sur ${goal} notés`,
-  notSeen: 'Pas vu',
+  notSeen: 'Pas vu / Je ne sais plus',
   profileDone: 'Votre profil est prêt : les suggestions de Ce soir en tiennent compte.',
   goToTonight: 'Aller à Ce soir',
   rateMore: 'Noter d’autres films',

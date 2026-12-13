@@ -49,13 +49,38 @@ describe('FilmsService', () => {
     const url = fake.mock.calls[0][0] as URL;
     expect(url.searchParams.get('sort_by')).toBe('vote_count.desc');
     expect(url.searchParams.get('page')).toBe('3');
+    expect(url.searchParams.get('vote_count.lte')).toBeNull();
     expect(result).toEqual({ source: 'tmdb', films: [expect.objectContaining({ id: 155, title: 'The Dark Knight', genres: ['Crime'] })] });
+  });
+
+  it('lists well-liked, less famous films, and tags superhero films', async () => {
+    vi.stubEnv('TMDB_READ_TOKEN', 'test-token');
+    const fake = vi.fn(async (url: URL) =>
+      Response.json({
+        results: url.searchParams.get('with_keywords') === '9715'
+          ? url.searchParams.get('page') === '1' ? [{ id: 2, title: 'Hero' }] : []
+          : [{ id: 1, title: 'Amadeus' }, { id: 2, title: 'Hero' }],
+      }),
+    );
+    vi.stubGlobal('fetch', fake);
+
+    const result = await service.wellKnown(1, 'lesser');
+    const list = fake.mock.calls.map(([url]) => url).find((url) => !url.searchParams.has('with_keywords'))!;
+    expect(list.searchParams.get('vote_count.lte')).toBe('6000');
+    expect(list.searchParams.get('vote_average.gte')).toBe('7');
+    expect(result.films.map((film) => [film.title, film.tags])).toEqual([['Amadeus', undefined], ['Hero', ['Superhero']]]);
+
+    // The superhero films are fetched once.
+    const before = fake.mock.calls.length;
+    await service.wellKnown(2, 'lesser');
+    expect(fake.mock.calls.length).toBe(before + 1);
   });
 
   it('offers the samples once without a token', async () => {
     vi.stubEnv('TMDB_READ_TOKEN', '');
     expect((await service.wellKnown(1)).films.length).toBeGreaterThan(0);
     expect((await service.wellKnown(2)).films).toEqual([]);
+    expect((await service.wellKnown(1, 'lesser')).films).toEqual([]);
   });
 
   it('tries again when the connection is dropped', async () => {
