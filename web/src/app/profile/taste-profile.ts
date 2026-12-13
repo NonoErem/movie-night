@@ -62,6 +62,21 @@ export class TasteProfile {
     return me ? this.library.entries().filter((e) => e.ratings[me.id]).length : 0;
   });
   protected readonly done = computed(() => this.ratedCount() >= GOAL);
+  /** The films this person rated, the latest first, to look back at or change. */
+  protected readonly ratedFilms = computed(() => {
+    const me = this.member();
+    if (!me) return [];
+    return this.library
+      .entries()
+      .filter((entry) => entry.ratings[me.id])
+      .reverse()
+      .map(({ film, ratings }) => ({
+        film,
+        shown: this.filmText.film(film),
+        pending: this.filmText.pending(film),
+        stars: ratings[me.id],
+      }));
+  });
 
   private readonly unseen = computed(() => {
     this.stored();

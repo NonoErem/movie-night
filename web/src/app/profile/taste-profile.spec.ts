@@ -18,7 +18,7 @@ describe('Taste profile', () => {
   });
   afterEach(() => localStorage.clear());
 
-  async function open(entries = rated(0)) {
+  async function open(entries: object[] = rated(0)) {
     const http = TestBed.inject(HttpTestingController);
     const library = TestBed.inject(LibraryService);
     library.selectMember('a');
@@ -28,7 +28,7 @@ describe('Taste profile', () => {
     await fixture.whenStable();
     const element: HTMLElement = fixture.nativeElement;
     const button = (label: string) => [...element.querySelectorAll('button')].find((b) => b.textContent!.trim() === label)!;
-    const title = () => element.querySelector('h3')?.textContent;
+    const title = () => element.querySelector('.card h3')?.textContent;
     /** Answers the waiting request for each kind of film, and says which were asked for. */
     const serve = async (famous: object[], lesser: object[] = []) => {
       const requests = http.match((r) => r.url.startsWith('/api/films/well-known'));
@@ -136,5 +136,25 @@ describe('Taste profile', () => {
     expect(element.textContent).toContain('0 of 10 rated');
     // The films rated or skipped before come back, from the top of the list.
     expect(title()).toBe('Film 1');
+  });
+
+  it('lists the films you rated, the latest first, and lets you change a rating', async () => {
+    const entries = [
+      { film: film(2), onWatchlist: false, ratings: { a: 5 } },
+      { film: film(3), onWatchlist: false, ratings: { a: 2, b: 7 } },
+      { film: film(4), onWatchlist: false, ratings: { b: 6 } },
+    ];
+    const { http, element, serve } = await open(entries);
+    await serve([film(1)]);
+
+    const rows = () => [...element.querySelectorAll('.rated li')].map((li) => li.querySelector('.rated-title')!.textContent!.trim());
+    expect(element.textContent).toContain('Films you rated (2)');
+    expect(rows()).toEqual(['Film 3 · 2000', 'Film 2 · 2000']);
+    // Above the film to rate, right under the title.
+    expect(element.querySelector('h2')!.nextElementSibling!.textContent).toContain('Reset my tastes');
+
+    element.querySelector<HTMLButtonElement>('.rated li [aria-label="6 out of 7"]')!.click();
+    const save = http.expectOne('/api/library/films/-3/ratings/a');
+    expect(save.request.body.stars).toBe(6);
   });
 });

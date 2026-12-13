@@ -47,6 +47,7 @@ const EN = {
   profileFailed: 'The film database is not responding.',
   tryAgain: 'Try again',
   resetTastes: 'Reset my tastes',
+  yourRatings: (count: number) => `Films you rated (${count})`,
   resetQuestion: 'Reset your tastes?',
   resetExplained: (ratings: number, notes: number) =>
     `This removes your ${ratings} rating${ratings === 1 ? '' : 's'}` +
@@ -246,6 +247,7 @@ const FR: Messages = {
   profileFailed: 'La base de films ne répond pas.',
   tryAgain: 'Réessayer',
   resetTastes: 'Réinitialiser mes goûts',
+  yourRatings: (count) => `Films notés (${count})`,
   resetQuestion: 'Réinitialiser vos goûts ?',
   resetExplained: (ratings, notes) =>
     `Cela supprime vos ${ratings} note${ratings > 1 ? 's' : ''}` +

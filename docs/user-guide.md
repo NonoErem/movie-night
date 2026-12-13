@@ -95,9 +95,10 @@ film. Click a star to rate one, or **Haven't seen it / Don't remember** to skip 
 not come back). Skip a kind of film a few times, such as superhero films or a genre, and it comes up less; rate some
 again and it comes back. A bar shows how many you have
 rated; at 10, your profile is ready and suggestions know your taste. You can keep going with **Rate more films**.
-Films you rated anywhere else count too.
+Films you rated anywhere else count too. Below the film to rate, **Films you rated** lists them, the latest first:
+click a star there to change a rating.
 
-To start again, click **Reset my tastes** at the bottom of **Taste**. It first says what will go (your ratings,
+To start again, click **Reset my tastes**, just under the **Your taste** title. It first says what will go (your ratings,
 your notes and the films you skipped there) and only resets once you click **Yes, reset my tastes**. Your watchlist
 stays. This cannot be undone.
 

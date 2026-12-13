@@ -4,6 +4,22 @@
   @if (!member()) {
     <p>{{ i18n.text().chooseToRate }}</p>
   } @else {
+    @if (ratedCount() || notedCount() || confirmingReset()) {
+      <div class="reset">
+        @if (!confirmingReset()) {
+          <button type="button" class="link" (click)="confirmingReset.set(true)">{{ i18n.text().resetTastes }}</button>
+        } @else {
+          <div class="confirm" role="alertdialog" aria-labelledby="reset-question">
+            <p id="reset-question"><strong>{{ i18n.text().resetQuestion }}</strong></p>
+            <p>{{ i18n.text().resetExplained(ratedCount(), notedCount()) }}</p>
+            <div class="buttons">
+              <button type="button" class="danger" (click)="resetTastes()">{{ i18n.text().resetConfirm }}</button>
+              <button type="button" (click)="confirmingReset.set(false)">{{ i18n.text().cancel }}</button>
+            </div>
+          </div>
+        }
+      </div>
+    }
     <p class="muted">{{ i18n.text().profileIntro(goal) }}</p>
     <div class="progress">
       <progress [value]="ratedCount() < goal ? ratedCount() : goal" [max]="goal"></progress>
@@ -47,19 +63,28 @@
       <p>{{ i18n.text().loadingFilms }}</p>
     }
 
-    <div class="reset">
-      @if (!confirmingReset()) {
-        <button type="button" class="link" (click)="confirmingReset.set(true)">{{ i18n.text().resetTastes }}</button>
-      } @else {
-        <div class="confirm" role="alertdialog" aria-labelledby="reset-question">
-          <p id="reset-question"><strong>{{ i18n.text().resetQuestion }}</strong></p>
-          <p>{{ i18n.text().resetExplained(ratedCount(), notedCount()) }}</p>
-          <div class="buttons">
-            <button type="button" class="danger" (click)="resetTastes()">{{ i18n.text().resetConfirm }}</button>
-            <button type="button" (click)="confirmingReset.set(false)">{{ i18n.text().cancel }}</button>
-          </div>
-        </div>
-      }
-    </div>
+    @if (ratedFilms().length) {
+      <h3 class="rated-heading">{{ i18n.text().yourRatings(ratedFilms().length) }}</h3>
+      <ul class="rated">
+        @for (rated of ratedFilms(); track rated.film.id) {
+          <li [class.translating]="rated.pending">
+            <app-poster [film]="rated.shown" />
+            <div>
+              <p class="rated-title">{{ rated.shown.title }}@if (rated.film.year) { <span class="muted"> · {{ rated.film.year }}</span> }</p>
+              <span class="small-stars" role="group" [attr.aria-label]="i18n.text().yourRating(rated.shown.title)">
+                @for (star of stars; track star) {
+                  <button
+                    type="button"
+                    [attr.aria-label]="i18n.text().outOf(star, max)"
+                    [attr.aria-pressed]="star === rated.stars"
+                    (click)="library.rate(rated.film, star)"
+                  >{{ star <= rated.stars ? '★' : '☆' }}</button>
+                }
+              </span>
+            </div>
+          </li>
+        }
+      </ul>
+    }
   }
 </section>
