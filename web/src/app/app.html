@@ -40,6 +40,7 @@
       <a routerLink="/" routerLinkActive="active" [routerLinkActiveOptions]="{ exact: true }">{{ i18n.text().navSearch }}</a>
       <a routerLink="/our-films" routerLinkActive="active">{{ i18n.text().navOurFilms }}</a>
       <a routerLink="/tonight" routerLinkActive="active">{{ i18n.text().navTonight }}</a>
+      <a routerLink="/taste" routerLinkActive="active">{{ i18n.text().navProfile }}</a>
     </nav>
 
     @if (auth.state() === 'off') {
@@ -66,7 +67,7 @@
       <p class="muted">{{ i18n.text().hello(member.name) }}</p>
     }
 
-    @if (!onSearch()) {
+    @if (!hideGroups()) {
       <app-groups />
     }
 

@@ -101,6 +101,20 @@ export class FilmsService {
     return this.fetchTmdb(url, token);
   }
 
+  /**
+   * Films most people have seen, to rate when building a taste profile: the most voted on TMDB first.
+   * Without a token, the samples, on the first page only.
+   */
+  async wellKnown(page: number): Promise<FilmSearchResult> {
+    const token = process.env.TMDB_READ_TOKEN;
+    if (!token) return { source: 'sample', films: page === 1 ? SAMPLE_FILMS : [] };
+
+    const url = new URL('https://api.themoviedb.org/3/discover/movie');
+    url.searchParams.set('sort_by', 'vote_count.desc');
+    url.searchParams.set('page', String(page));
+    return { source: 'tmdb', films: await this.fetchTmdb(url, token) };
+  }
+
   /** The poster of a saved film. Sample films are looked up by title and year. */
   async posterFor(film: Film): Promise<string | undefined> {
     const token = process.env.TMDB_READ_TOKEN;

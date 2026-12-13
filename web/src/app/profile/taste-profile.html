@@ -1,0 +1,50 @@
+<section>
+  <h2>{{ i18n.text().profileHeading }}</h2>
+
+  @if (!member()) {
+    <p>{{ i18n.text().chooseToRate }}</p>
+  } @else {
+    <p class="muted">{{ i18n.text().profileIntro(goal) }}</p>
+    <div class="progress">
+      <progress [value]="ratedCount() < goal ? ratedCount() : goal" [max]="goal"></progress>
+      <span>{{ i18n.text().profileProgress(ratedCount(), goal) }}</span>
+    </div>
+
+    @if (done() && !keepGoing()) {
+      <div class="done">
+        <p>{{ i18n.text().profileDone }}</p>
+        <div class="buttons">
+          <a class="button primary" routerLink="/tonight">{{ i18n.text().goToTonight }}</a>
+          <button type="button" (click)="keepGoing.set(true)">{{ i18n.text().rateMore }}</button>
+        </div>
+      </div>
+    } @else if (shown(); as film) {
+      <article class="card">
+        <app-poster [film]="film" />
+        <div class="info">
+          <h3>{{ film.title }}</h3>
+          <p class="muted">
+            @if (film.year) { {{ film.year }} }
+            @if (genres()) { · {{ genres() }} }
+          </p>
+          <p class="overview">{{ film.overview }}</p>
+        </div>
+        <div class="answer">
+          <span class="stars" role="group" [attr.aria-label]="i18n.text().yourRating(film.title)">
+            @for (star of stars; track star) {
+              <button type="button" class="star" [attr.aria-label]="i18n.text().outOf(star, max)" (click)="rate(star)">☆</button>
+            }
+          </span>
+          <button type="button" (click)="notSeen()">{{ i18n.text().notSeen }}</button>
+        </div>
+      </article>
+    } @else if (failed()) {
+      <p role="alert">{{ i18n.text().profileFailed }}</p>
+      <button type="button" (click)="retry()">{{ i18n.text().tryAgain }}</button>
+    } @else if (noMore()) {
+      <p>{{ i18n.text().noMoreFilms }}</p>
+    } @else {
+      <p>{{ i18n.text().loadingFilms }}</p>
+    }
+  }
+</section>

@@ -5,6 +5,8 @@ import { FilmsService } from './films.service.js';
 /** Enough for a screenful, and a limit on what one request asks of TMDB. */
 const MAX_IDS = 40;
 const MAX_QUERY = 100;
+/** 20 films a page: enough for anyone, and a limit on what can be asked of TMDB. */
+const MAX_PAGE = 25;
 
 @Controller('films')
 export class FilmsController {
@@ -18,6 +20,16 @@ export class FilmsController {
       throw new BadRequestException(`Search is limited to ${MAX_QUERY} characters.`);
     }
     return this.films.search(query);
+  }
+
+  /** GET /api/films/well-known?page=2: films most people have seen, for a taste profile. */
+  @Get('well-known')
+  wellKnown(@Query('page') page: unknown): Promise<FilmSearchResult> {
+    const number = typeof page === 'string' && /^\d{1,2}$/.test(page) ? Number(page) : NaN;
+    if (!(number >= 1 && number <= MAX_PAGE)) {
+      throw new BadRequestException(`Page must be a number from 1 to ${MAX_PAGE}.`);
+    }
+    return this.films.wellKnown(number);
   }
 
   /** GET /api/films/translations?lang=fr&ids=11,12 */

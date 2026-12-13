@@ -1,0 +1,34 @@
+:host { display: block; }
+section { display: grid; gap: 0.75rem; }
+.progress { display: flex; align-items: center; gap: 0.75rem; }
+progress {
+  flex: 1; height: 0.6rem; border: 0; border-radius: 999px; overflow: hidden;
+  background: var(--surface-raised); accent-color: var(--accent);
+}
+progress::-webkit-progress-bar { background: var(--surface-raised); }
+progress::-webkit-progress-value { background: var(--accent); border-radius: 999px; }
+progress::-moz-progress-bar { background: var(--accent); border-radius: 999px; }
+.progress span { color: var(--muted); font-size: 0.9rem; white-space: nowrap; }
+.card {
+  display: grid; gap: 0.75rem; justify-items: center; text-align: center;
+  background: var(--surface); border-radius: var(--radius); padding: 1rem;
+}
+app-poster { width: min(42%, 10rem); }
+.info { display: grid; gap: 0.35rem; }
+h3 { font-size: 1.4rem; }
+.overview {
+  font-size: 0.9rem; overflow: hidden;
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3;
+}
+.answer { display: grid; gap: 0.6rem; justify-items: center; width: 100%; }
+.stars { display: flex; justify-content: center; width: 100%; }
+.star {
+  flex: 0 1 3rem; min-width: 0; border: 0; background: none; padding: 0; min-height: 2.8rem;
+  font-size: clamp(1.6rem, 9vw, 2.2rem); color: var(--accent);
+}
+.done { display: grid; gap: 0.75rem; background: var(--surface); border-radius: var(--radius); padding: 1rem; }
+.buttons { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+a.button {
+  display: inline-flex; align-items: center; padding: 0.55rem 1.1rem; border-radius: 999px; text-decoration: none;
+}
+a.button.primary { background: var(--accent); color: var(--on-accent); font-weight: 600; }

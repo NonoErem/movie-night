@@ -20,13 +20,13 @@ export class App {
   /** True once the pages may call the API. */
   protected readonly ready = computed(() => ['off', 'signed-in'].includes(this.auth.state()));
   private readonly router = inject(Router);
-  /** Groups are about whose films and votes to show, so they are not on the search page. */
-  protected readonly onSearch = toSignal(
+  /** Groups are about whose films and votes to show, so they are not on the search and taste pages. */
+  protected readonly hideGroups = toSignal(
     this.router.events.pipe(
       filter((event) => event instanceof NavigationEnd),
-      map(() => this.isSearch()),
+      map(() => this.isPersonalPage()),
     ),
-    { initialValue: this.isSearch() },
+    { initialValue: this.isPersonalPage() },
   );
 
   constructor() {
@@ -36,8 +36,8 @@ export class App {
     });
   }
 
-  private isSearch(): boolean {
-    return this.router.url.split(/[?#]/)[0] === '/';
+  private isPersonalPage(): boolean {
+    return ['/', '/taste'].includes(this.router.url.split(/[?#]/)[0]);
   }
 
   protected claimNew(event: Event, name: string): void {
