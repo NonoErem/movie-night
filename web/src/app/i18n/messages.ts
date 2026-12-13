@@ -46,6 +46,13 @@ const EN = {
   loadingFilms: 'Loading films…',
   profileFailed: 'The film database is not responding.',
   tryAgain: 'Try again',
+  resetTastes: 'Reset my tastes',
+  resetQuestion: 'Reset your tastes?',
+  resetExplained: (ratings: number, notes: number) =>
+    `This removes your ${ratings} rating${ratings === 1 ? '' : 's'}` +
+    (notes ? ` and ${notes} note${notes === 1 ? '' : 's'}` : '') +
+    ', and the films you skipped here. Your watchlist stays. This cannot be undone.',
+  resetConfirm: 'Yes, reset my tastes',
   iAm: 'I am:',
   addMember: 'Add a family member',
   newMember: 'New family member',
@@ -238,6 +245,13 @@ const FR: Messages = {
   loadingFilms: 'Chargement des films…',
   profileFailed: 'La base de films ne répond pas.',
   tryAgain: 'Réessayer',
+  resetTastes: 'Réinitialiser mes goûts',
+  resetQuestion: 'Réinitialiser vos goûts ?',
+  resetExplained: (ratings, notes) =>
+    `Cela supprime vos ${ratings} note${ratings > 1 ? 's' : ''}` +
+    (notes ? ` et ${notes} commentaire${notes > 1 ? 's' : ''}` : '') +
+    ', ainsi que les films passés ici. Votre liste reste. C’est définitif.',
+  resetConfirm: 'Oui, réinitialiser mes goûts',
   iAm: 'Je suis :',
   addMember: 'Ajouter un membre de la famille',
   newMember: 'Nouveau membre de la famille',

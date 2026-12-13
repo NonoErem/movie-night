@@ -46,5 +46,20 @@
     } @else {
       <p>{{ i18n.text().loadingFilms }}</p>
     }
+
+    <div class="reset">
+      @if (!confirmingReset()) {
+        <button type="button" class="link" (click)="confirmingReset.set(true)">{{ i18n.text().resetTastes }}</button>
+      } @else {
+        <div class="confirm" role="alertdialog" aria-labelledby="reset-question">
+          <p id="reset-question"><strong>{{ i18n.text().resetQuestion }}</strong></p>
+          <p>{{ i18n.text().resetExplained(ratedCount(), notedCount()) }}</p>
+          <div class="buttons">
+            <button type="button" class="danger" (click)="resetTastes()">{{ i18n.text().resetConfirm }}</button>
+            <button type="button" (click)="confirmingReset.set(false)">{{ i18n.text().cancel }}</button>
+          </div>
+        </div>
+      }
+    </div>
   }
 </section>

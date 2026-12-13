@@ -345,6 +345,27 @@ export class LibraryService {
     });
   }
 
+  /**
+   * Starts someone's taste again: removes all their ratings and notes. Their watchlist stays.
+   * Films nobody cares about any more leave the library, as when a rating is removed.
+   */
+  resetTastes(memberId: string, email?: string): Promise<Library> {
+    return this.save((library) => {
+      this.checkIdentity(library, memberId, email);
+      if (!library.members.some((m) => m.id === memberId)) {
+        throw new NotFoundException('Unknown family member.');
+      }
+      library.entries = library.entries.filter((entry) => {
+        delete entry.ratings[memberId];
+        if (entry.notes) {
+          delete entry.notes[memberId];
+          if (!Object.keys(entry.notes).length) delete entry.notes;
+        }
+        return entry.onWatchlist || Object.keys(entry.ratings).length > 0 || !!entry.notes;
+      });
+    });
+  }
+
   /** A null or empty note removes the member's note. */
   setNote(filmId: number, memberId: string, film: unknown, note: unknown, email?: string): Promise<Library> {
     const text = typeof note === 'string' ? note.trim() : note;

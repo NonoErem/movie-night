@@ -97,6 +97,10 @@ again and it comes back. A bar shows how many you have
 rated; at 10, your profile is ready and suggestions know your taste. You can keep going with **Rate more films**.
 Films you rated anywhere else count too.
 
+To start again, click **Reset my tastes** at the bottom of **Taste**. It first says what will go (your ratings,
+your notes and the films you skipped there) and only resets once you click **Yes, reset my tastes**. Your watchlist
+stays. This cannot be undone.
+
 ## 4. Choose tonight's film
 
 1. Open **Tonight**.
