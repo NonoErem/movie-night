@@ -18,7 +18,7 @@ describe('Taste profile', () => {
   });
   afterEach(() => localStorage.clear());
 
-  async function open(entries = rated(0)) {
+  async function open(entries: object[] = rated(0)) {
     const http = TestBed.inject(HttpTestingController);
     const library = TestBed.inject(LibraryService);
     library.selectMember('a');
@@ -28,7 +28,7 @@ describe('Taste profile', () => {
     await fixture.whenStable();
     const element: HTMLElement = fixture.nativeElement;
     const button = (label: string) => [...element.querySelectorAll('button')].find((b) => b.textContent!.trim() === label)!;
-    const title = () => element.querySelector('h3')?.textContent;
+    const title = () => element.querySelector('.card h3')?.textContent;
     /** Answers the waiting request for each kind of film, and says which were asked for. */
     const serve = async (famous: object[], lesser: object[] = []) => {
       const requests = http.match((r) => r.url.startsWith('/api/films/well-known'));
@@ -46,6 +46,7 @@ describe('Taste profile', () => {
     expect(await serve([film(1), film(2), film(3)])).toEqual([
       '/api/films/well-known?page=1&kind=famous',
       '/api/films/well-known?page=1&kind=lesser',
+      '/api/films/well-known?page=1&genre=Comedy',
     ]);
     expect(title()).toBe('Film 1');
     expect(element.textContent).toContain('0 of 10 rated');
@@ -136,5 +137,38 @@ describe('Taste profile', () => {
     expect(element.textContent).toContain('0 of 10 rated');
     // The films rated or skipped before come back, from the top of the list.
     expect(title()).toBe('Film 1');
+  });
+
+  it('lists the films you rated, the latest first, and lets you change a rating', async () => {
+    const entries = [
+      { film: film(2), onWatchlist: false, ratings: { a: 5 } },
+      { film: film(3), onWatchlist: false, ratings: { a: 2, b: 7 } },
+      { film: film(4), onWatchlist: false, ratings: { b: 6 } },
+    ];
+    const { http, element, serve } = await open(entries);
+    await serve([film(1)]);
+
+    const rows = () => [...element.querySelectorAll('.rated li')].map((li) => li.querySelector('.rated-title')!.textContent!.trim());
+    expect(element.textContent).toContain('Films you rated (2)');
+    expect(rows()).toEqual(['Film 3 · 2000', 'Film 2 · 2000']);
+    // Above the film to rate, right under the title.
+    expect(element.querySelector('h2')!.nextElementSibling!.textContent).toContain('Reset my tastes');
+
+    element.querySelector<HTMLButtonElement>('.rated li [aria-label="6 out of 7"]')!.click();
+    const save = http.expectOne('/api/library/films/-3/ratings/a');
+    expect(save.request.body.stars).toBe(6);
+  });
+
+  it('shows at most two films of one saga', async () => {
+    const saga = (id: number) => ({ ...film(id), collection: 1241 });
+    const { fixture, button, title, serve } = await open();
+    await serve([saga(1), saga(2), saga(3), film(4)]);
+    expect(title()).toBe('Film 1');
+    button('Haven’t seen it / Don’t remember').click();
+    await fixture.whenStable();
+    expect(title()).toBe('Film 2');
+    button('Haven’t seen it / Don’t remember').click();
+    await fixture.whenStable();
+    expect(title()).toBe('Film 4');
   });
 });

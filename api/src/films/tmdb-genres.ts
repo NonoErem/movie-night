@@ -6,6 +6,9 @@ const GENRES: Record<number, string> = {
   878: 'Science Fiction', 10770: 'TV Movie', 53: 'Thriller', 10752: 'War', 37: 'Western',
 };
 
+/** Every genre name, for checking what a browser asks for. */
+export const GENRE_NAMES: readonly string[] = Object.values(GENRES);
+
 export const genreIds = (names: string[]): number[] =>
   Object.entries(GENRES).flatMap(([id, name]) => (names.includes(name) ? [Number(id)] : []));
 

@@ -1,6 +1,7 @@
 import { BadRequestException, Controller, Get, Query } from '@nestjs/common';
 import { TRANSLATIONS, type FilmSearchResult, type FilmTranslation, type TranslationLanguage } from './film.js';
 import { FilmsService } from './films.service.js';
+import { GENRE_NAMES } from './tmdb-genres.js';
 
 /** Enough for a screenful, and a limit on what one request asks of TMDB. */
 const MAX_IDS = 40;
@@ -24,12 +25,13 @@ export class FilmsController {
     return this.translated(await this.films.search(query), language);
   }
 
-  /** GET /api/films/well-known?page=2&kind=lesser&lang=fr: films to rate for a taste profile. */
+  /** GET /api/films/well-known?page=2&kind=lesser&genre=Horror&lang=fr: films to rate for a taste profile. */
   @Get('well-known')
   async wellKnown(
     @Query('page') page: unknown,
     @Query('kind') kind: unknown,
     @Query('lang') lang: unknown,
+    @Query('genre') genre: unknown,
   ): Promise<FilmSearchResult> {
     const number = typeof page === 'string' && /^\d{1,2}$/.test(page) ? Number(page) : NaN;
     if (!(number >= 1 && number <= MAX_PAGE)) {
@@ -38,8 +40,11 @@ export class FilmsController {
     if (kind !== undefined && kind !== 'famous' && kind !== 'lesser') {
       throw new BadRequestException('Kind must be famous or lesser.');
     }
+    if (genre !== undefined && (typeof genre !== 'string' || !GENRE_NAMES.includes(genre))) {
+      throw new BadRequestException('Unknown genre.');
+    }
     const language = this.language(lang);
-    return this.translated(await this.films.wellKnown(number, kind), language);
+    return this.translated(await this.films.wellKnown(number, kind, genre), language);
   }
 
   /** GET /api/films/translations?lang=fr&ids=11,12 */

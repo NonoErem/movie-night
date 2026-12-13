@@ -35,10 +35,25 @@ a.button.primary { background: var(--accent); color: var(--on-accent); font-weig
 /* The text in the chosen language is on its way: show nothing rather than English first. */
 .translating app-poster, .translating h3, .translating .overview { visibility: hidden; }
 
-.reset { margin-top: 1.5rem; }
+.reset { margin-top: -0.4rem; }
 .link { border: 0; background: none; padding: 0; min-height: 0; color: var(--muted); font-size: 0.85rem; text-decoration: underline; }
 .confirm {
   display: grid; gap: 0.6rem; padding: 1rem; border-radius: var(--radius);
   background: var(--surface); border: 1px solid var(--danger);
 }
 .danger { background: var(--danger); color: var(--bg); border-color: transparent; font-weight: 600; }
+
+.rated-heading { font-size: 1.1rem; margin-top: 1rem; }
+.rated { list-style: none; padding: 0; margin: 0; display: grid; gap: 0.5rem; }
+.rated li {
+  display: grid; grid-template-columns: 2.8rem minmax(0, 1fr); gap: 0.75rem; align-items: center;
+  background: var(--surface); border-radius: var(--radius); padding: 0.5rem 0.75rem;
+}
+.rated app-poster { width: 2.8rem; }
+.rated-title { font-weight: 600; overflow-wrap: anywhere; }
+.small-stars { display: flex; }
+.small-stars button {
+  border: 0; background: none; padding: 0; min-height: 2rem; min-width: 1.9rem;
+  font-size: 1.25rem; color: var(--accent);
+}
+.rated li.translating app-poster, .rated li.translating .rated-title { visibility: hidden; }

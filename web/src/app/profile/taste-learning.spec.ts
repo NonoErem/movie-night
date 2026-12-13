@@ -1,5 +1,5 @@
 import { Film } from '../films/film';
-import { SkipCounts, counted, interleave, likelihood, pickNext } from './taste-learning';
+import { SkipCounts, counted, interleave, likelihood, pickNext, variety, withoutFullSagas } from './taste-learning';
 
 const film = (id: number, genres: string[], tags?: string[]): Film => ({ id, title: `Film ${id}`, year: 2000, overview: '', genres, tags });
 
@@ -7,10 +7,28 @@ describe('Taste learning', () => {
   const hero = (id: number) => film(id, ['Action'], ['Superhero']);
   const drama = (id: number) => film(id, ['Drama']);
 
-  it('mixes two famous films with one less famous', () => {
+  it('mixes two famous films with one less famous and one of the genre explored', () => {
     const famous = [1, 2, 3, 4, 5].map(drama);
     const lesser = [6, 7, 8].map(drama);
     expect(interleave(famous, lesser).map((f) => f.id)).toEqual([1, 2, 6, 3, 4, 7, 5, 8]);
+    expect(interleave(famous, lesser, [9, 10].map(drama)).map((f) => f.id)).toEqual([1, 2, 6, 9, 3, 4, 7, 10, 5, 8]);
+  });
+
+  it('brings genres the profile has seen little of forward', () => {
+    let counts: SkipCounts = {};
+    for (const id of [1, 2, 3]) counts = counted(counts, film(id, ['Action', 'Adventure']), 'rated');
+    expect(variety(counts, film(9, ['Action']))).toBeCloseTo(0.4);
+    expect(variety(counts, film(9, ['Action', 'Horror']))).toBe(1);
+
+    // Rated, so no skip lowers it: only variety puts the horror film ten places down first.
+    const list = [...[10, 11, 12, 13, 14, 15, 16, 17, 18].map((id) => film(id, ['Action'])), film(19, ['Horror'])];
+    expect(pickNext(list, counts)?.id).toBe(19);
+  });
+
+  it('leaves out sagas already shown twice', () => {
+    const potter = (id: number) => ({ ...drama(id), collection: 1241 });
+    expect(withoutFullSagas([potter(3), drama(4)], [potter(1)]).map((f) => f.id)).toEqual([3, 4]);
+    expect(withoutFullSagas([potter(3), drama(4)], [potter(1), potter(2)]).map((f) => f.id)).toEqual([4]);
   });
 
   it('keeps the list order while nothing is skipped', () => {

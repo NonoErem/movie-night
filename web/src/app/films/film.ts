@@ -8,6 +8,8 @@ export interface Film {
   posterUrl?: string;
   /** Themes beyond genres, such as 'Superhero'. Only on the taste profile's films. */
   tags?: string[];
+  /** The saga it belongs to (TMDB collection id), such as Harry Potter. Only on the taste profile's films. */
+  collection?: number;
 }
 
 export interface FilmSearchResult {
