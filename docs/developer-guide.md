@@ -156,8 +156,8 @@ Returning the whole library keeps the code simple. It would be wasteful with tho
 | `GET /api/config` | | `{ firebase }`, `null` if sign-in is off. The only public route |
 | `POST /api/library/me` | `{ memberId }` or `{ name }`, signed in | Library |
 | `POST /api/join` | `{ code }` (invite) or `{ group }` (a group's code), signed in | Nothing (204) |
-| `GET /api/films` | `?q=title` | `{ source, films }` |
-| `GET /api/films/well-known` | `?page=1` to `25`, `&kind=famous` (default: the most voted films on TMDB) or `lesser` (rated 7+, 1,500 to 6,000 votes); 20 a page; superhero films carry `tags: ['Superhero']` (samples without a token) | `{ source, films }` |
+| `GET /api/films` | `?q=title`, optional `&lang=fr` | `{ source, films }`, plus `lang` and `translations` with `lang` |
+| `GET /api/films/well-known` | `?page=1` to `25`, optional `&lang=fr` (as for search), `&kind=famous` (default: the most voted films on TMDB) or `lesser` (rated 7+, 1,500 to 6,000 votes); 20 a page; superhero films carry `tags: ['Superhero']` (samples without a token) | `{ source, films }` |
 | `GET /api/films/translations` | `?lang=fr&ids=1,2` (40 at most) | `{ id: { title?, overview?, posterUrl? } }` |
 | `GET /api/library` | | Library |
 | `POST /api/library/members` | `{ name, groupId? }`, the person joins that group | Library |
@@ -186,9 +186,13 @@ people can share one vote in two languages.
 
 - **App words:** `web/src/app/i18n/messages.ts`. French has the type of English, so a missing entry
   stops the build.
-- **Film text:** `FilmTextService` collects the films on screen and asks
-  `/api/films/translations` for them in one go. The API asks TMDB once per film and keeps the answer
-  in memory. Show `filmText.film(film)`, but send `film` itself back to the API.
+- **Film text:** search and the taste profile ask with `&lang=fr` (`filmText.langParam()`), so the
+  French text comes with the films, and pass the answer to `filmText.remember()`. For other films
+  (Our films, Tonight), `FilmTextService` collects the films on screen and asks
+  `/api/films/translations` for them in one go. Until a film's text is there, `filmText.pending(film)`
+  is true and cards hide the title, summary and poster, so English never shows first; if it cannot be
+  fetched, the English text shows. The API asks TMDB once per film and keeps the answer in memory.
+  Show `filmText.film(film)`, but send `film` itself back to the API.
 - **Reasons:** the API sends data such as `{ key: 'likes', name, genre, stars }`, and the web app
   words it.
 - **Errors:** the API writes them in English. French looks each one up by its exact text, so reword

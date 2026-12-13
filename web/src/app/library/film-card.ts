@@ -9,6 +9,7 @@ import { MAX_NOTE_LENGTH, MAX_STARS } from './rating';
 @Component({
   selector: 'app-film-card',
   imports: [Poster],
+  host: { '[class.translating]': 'waiting()' },
   templateUrl: './film-card.html',
   styleUrl: './film-card.scss',
 })
@@ -21,6 +22,7 @@ export class FilmCard {
   private readonly filmText = inject(FilmTextService);
   /** For display. Saving and rating still send film(), the English one. */
   protected readonly shown = computed(() => this.filmText.film(this.film()));
+  protected readonly waiting = computed(() => this.filmText.pending(this.film()));
   protected readonly genres = computed(() =>
     this.film().genres.map((genre) => this.i18n.text().genre(genre)).join(', '),
   );

@@ -1,6 +1,6 @@
 import { HttpClient } from '@angular/common/http';
 import { Injectable, inject, signal } from '@angular/core';
-import { Film } from '../films/film';
+import { Film, FilmSearchResult } from '../films/film';
 import { LanguageService } from './language.service';
 import { Language } from './messages';
 
@@ -15,7 +15,8 @@ const BATCH = 40;
 
 /**
  * Films are saved and shared in English. This puts them in the chosen language for
- * display only: what is sent back to the API stays the English film.
+ * display only: what is sent back to the API stays the English film. Until a film's text has
+ * arrived, pending() says so, and cards hide their text rather than show English first.
  */
 @Injectable({ providedIn: 'root' })
 export class FilmTextService {
@@ -37,6 +38,28 @@ export class FilmTextService {
       this.merged.set(film, made);
     }
     return made.film;
+  }
+
+  /** True while the film's text in the chosen language is still on its way. */
+  pending(film: Film): boolean {
+    return this.language() !== 'en' && film.id > 0 && !this.translation(film.id);
+  }
+
+  /** The '&lang=fr' to ask a film list for its films' text too. Empty in English. */
+  langParam(): string {
+    const language = this.language();
+    return language === 'en' ? '' : `&lang=${language}`;
+  }
+
+  /** Keeps the translations that came with a list of films. Those left out have none: they stay English. */
+  remember<T extends FilmSearchResult>(result: T): T {
+    const { lang, translations } = result;
+    if (lang && translations) {
+      const ids = result.films.map((film) => film.id).filter((id) => id > 0);
+      ids.forEach((id) => this.asked.add(`${lang}:${id}`));
+      this.store(lang, ids, translations);
+    }
+    return result;
   }
 
   title(filmId: number, english: string): string {
@@ -73,13 +96,17 @@ export class FilmTextService {
   private fetchBatch(language: Language, ids: number[]): void {
     const url = `/api/films/translations?lang=${language}&ids=${ids.join(',')}`;
     this.http.get<Record<string, FilmTranslation>>(url).subscribe({
-      next: (found) =>
-        this.known.update((known) => ({
-          ...known,
-          ...Object.fromEntries(Object.entries(found).map(([id, text]) => [`${language}:${id}`, text])),
-        })),
-      // Ask again the next time these films are drawn.
-      error: () => ids.forEach((id) => this.asked.delete(`${language}:${id}`)),
+      next: (found) => this.store(language, ids, found),
+      // Shows them in English rather than nothing.
+      error: () => this.store(language, ids, {}),
     });
+  }
+
+  /** Films without a translation get an empty one: their English text is final. */
+  private store(language: Language, ids: number[], found: Record<string, FilmTranslation>): void {
+    this.known.update((known) => ({
+      ...known,
+      ...Object.fromEntries(ids.map((id) => [`${language}:${id}`, found[id] ?? {}])),
+    }));
   }
 }

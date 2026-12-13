@@ -19,7 +19,7 @@
         </div>
       </div>
     } @else if (shown(); as film) {
-      <article class="card">
+      <article class="card" [class.translating]="waiting()">
         <app-poster [film]="film" />
         <div class="info">
           <h3>{{ film.title }}</h3>

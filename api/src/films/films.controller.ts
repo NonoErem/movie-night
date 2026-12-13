@@ -12,19 +12,25 @@ const MAX_PAGE = 25;
 export class FilmsController {
   constructor(private readonly films: FilmsService) {}
 
+  /** GET /api/films?q=heat&lang=fr. With lang, the films' French text comes too. */
   @Get()
-  search(@Query('q') q: unknown): Promise<FilmSearchResult> {
+  async search(@Query('q') q: unknown, @Query('lang') lang: unknown): Promise<FilmSearchResult> {
     // A repeated ?q= arrives as an array, so only accept plain text.
     const query = typeof q === 'string' ? q : '';
     if (query.length > MAX_QUERY) {
       throw new BadRequestException(`Search is limited to ${MAX_QUERY} characters.`);
     }
-    return this.films.search(query);
+    const language = this.language(lang);
+    return this.translated(await this.films.search(query), language);
   }
 
-  /** GET /api/films/well-known?page=2&kind=lesser: films to rate for a taste profile. */
+  /** GET /api/films/well-known?page=2&kind=lesser&lang=fr: films to rate for a taste profile. */
   @Get('well-known')
-  wellKnown(@Query('page') page: unknown, @Query('kind') kind: unknown): Promise<FilmSearchResult> {
+  async wellKnown(
+    @Query('page') page: unknown,
+    @Query('kind') kind: unknown,
+    @Query('lang') lang: unknown,
+  ): Promise<FilmSearchResult> {
     const number = typeof page === 'string' && /^\d{1,2}$/.test(page) ? Number(page) : NaN;
     if (!(number >= 1 && number <= MAX_PAGE)) {
       throw new BadRequestException(`Page must be a number from 1 to ${MAX_PAGE}.`);
@@ -32,7 +38,8 @@ export class FilmsController {
     if (kind !== undefined && kind !== 'famous' && kind !== 'lesser') {
       throw new BadRequestException('Kind must be famous or lesser.');
     }
-    return this.films.wellKnown(number, kind);
+    const language = this.language(lang);
+    return this.translated(await this.films.wellKnown(number, kind), language);
   }
 
   /** GET /api/films/translations?lang=fr&ids=11,12 */
@@ -41,12 +48,28 @@ export class FilmsController {
     @Query('lang') lang: unknown,
     @Query('ids') ids: unknown,
   ): Promise<Record<number, FilmTranslation>> {
-    if (typeof lang !== 'string' || !Object.hasOwn(TRANSLATIONS, lang)) {
-      throw new BadRequestException('Unknown language.');
-    }
+    const language = this.language(lang);
+    if (!language) throw new BadRequestException('Unknown language.');
     // Sample films have negative ids and no translation.
     const wanted = (typeof ids === 'string' ? ids.split(',') : []).filter((id) => /^[1-9]\d{0,9}$/.test(id));
     const unique = [...new Set(wanted.map(Number))].slice(0, MAX_IDS);
-    return this.films.translations(unique, lang as TranslationLanguage);
+    return this.films.translations(unique, language);
+  }
+
+  /** A language the app is translated into, or undefined for English. Anything else is refused. */
+  private language(lang: unknown): TranslationLanguage | undefined {
+    if (lang === undefined || lang === 'en') return undefined;
+    if (typeof lang !== 'string' || !Object.hasOwn(TRANSLATIONS, lang)) {
+      throw new BadRequestException('Unknown language.');
+    }
+    return lang as TranslationLanguage;
+  }
+
+  /** Adds the films' text in the language, when it is not English. */
+  private async translated(result: FilmSearchResult, lang?: TranslationLanguage): Promise<FilmSearchResult> {
+    if (!lang) return result;
+    // Sample films have negative ids and no translation.
+    const ids = result.films.map((film) => film.id).filter((id) => id > 0);
+    return { ...result, lang, translations: await this.films.translations(ids, lang) };
   }
 }
