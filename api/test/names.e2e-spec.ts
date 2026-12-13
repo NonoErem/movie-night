@@ -201,4 +201,25 @@ describe('One name per account (e2e)', () => {
 
     await as('sam').delete(`/api/library/groups/${club.id}`).expect(200);
   });
+
+  it('lets members leave a group, but not its maker, and drops a group nobody is in', async () => {
+    const made = await as('sam').post('/api/library/groups', { name: 'Book club', memberIds: [] }).expect(201);
+    const club = made.body.groups.find((g: { name: string }) => g.name === 'Book club');
+    await as('newbie').post('/api/library/groups/join', { code: club.code }).expect(201);
+
+    const refused = await as('sam').post(`/api/library/groups/${club.id}/leave`, {}).expect(409);
+    expect(refused.body.message).toBe('You made this group: delete it instead.');
+
+    const left = await as('newbie').post(`/api/library/groups/${club.id}/leave`, {}).expect(200);
+    expect(left.body.groups.map((g: { id: string }) => g.id)).not.toContain(club.id);
+    // Once out, the group is unknown to them.
+    await as('newbie').post(`/api/library/groups/${club.id}/leave`, {}).expect(404);
+    const sam = await as('sam').get('/api/library').expect(200);
+    expect(sam.body.groups.find((g: { id: string }) => g.id === club.id).memberIds).toEqual([sam.body.me]);
+
+    // The starting group has no maker, so anyone in it may leave; the last one out removes it.
+    const family = (await as('newbie').get('/api/library').expect(200)).body.groups.find((g: { id: string }) => g.id === 'family');
+    if (family) await as('newbie').post('/api/library/groups/family/leave', {}).expect(200);
+    await as('sam').delete(`/api/library/groups/${club.id}`).expect(200);
+  });
 });

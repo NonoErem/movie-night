@@ -50,7 +50,7 @@ When the list of people gets long, make a group.
 1. Click **New group**, type a name, tick who belongs to it (you are ticked already) and click **Save**.
 2. Next to **Group:**, click a group to see only its people, or **Everyone** to see all of them.
    **Edit group** changes the name or the people. Online, only the person who made a group can delete it, and nobody
-   can take them out of it. The starting **Family** group can only be deleted by the people listed in `ALLOWED_EMAILS`.
+   can take them out of it. Everyone else can **Leave group**; a group nobody is left in disappears. The starting **Family** group can only be deleted by the people listed in `ALLOWED_EMAILS`.
 
 The group you pick sets who appears next to **I am:**, under each film's ratings, and in **Who is watching tonight?**.
 You always see yourself. Your browser remembers the group, so each person can look at a different one.
@@ -83,7 +83,7 @@ themselves. The watchlist is still shared. While a vote runs, its voters' names 
 
 Rate films you disliked too. That is how the app learns what to avoid.
 
-**Our films** shows the watchlist, then the films that are rated but not on it.
+**Our films** shows the watchlist. Films you rated but took off it are still used for suggestions.
 
 ## 4. Choose tonight's film
 

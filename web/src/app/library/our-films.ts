@@ -13,13 +13,6 @@ import { LibraryService } from './library.service';
     } @empty {
       <p>{{ i18n.text().nothingYet }}</p>
     }
-
-    @if (rated().length) {
-      <h2>{{ i18n.text().rated }}</h2>
-      @for (entry of rated(); track entry.film.id) {
-        <app-film-card [film]="entry.film" />
-      }
-    }
   `,
   styles: 'app-film-card { margin-bottom: 0.75rem; }',
 })
@@ -33,5 +26,4 @@ export class OurFilms {
   }
 
   protected readonly watchlist = computed(() => this.library.entries().filter((e) => e.onWatchlist));
-  protected readonly rated = computed(() => this.library.entries().filter((e) => !e.onWatchlist));
 }

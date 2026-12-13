@@ -1,4 +1,4 @@
-import { Body, Controller, Delete, Get, Param, ParseIntPipe, Post, Put, Req } from '@nestjs/common';
+import { Body, Controller, Delete, Get, HttpCode, Param, ParseIntPipe, Post, Put, Req } from '@nestjs/common';
 import { GUESSABLE, Limited } from '../auth/rate-limit.guard.js';
 import type { LibraryView } from './library.js';
 import { LibraryService } from './library.service.js';
@@ -53,6 +53,12 @@ export class LibraryController {
     @Body() body?: { name?: unknown; memberIds?: unknown },
   ): Promise<LibraryView> {
     return this.library.view(await this.library.updateGroup(groupId, body?.name, body?.memberIds, email), email);
+  }
+
+  @Post('groups/:groupId/leave')
+  @HttpCode(200)
+  async leaveGroup(@Req() { email }: Asker, @Param('groupId') groupId: string): Promise<LibraryView> {
+    return this.library.view(await this.library.leaveGroup(groupId, email), email);
   }
 
   @Delete('groups/:groupId')

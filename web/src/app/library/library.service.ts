@@ -23,6 +23,8 @@ export interface Group {
   memberIds: string[];
   /** Sent when sign-in is on: share it to let someone join. */
   code?: string;
+  /** The member who made it, who cannot leave it. */
+  ownerId?: string;
   /** Sent when sign-in is on: only the group's maker may delete it. */
   canDelete?: boolean;
 }
@@ -118,6 +120,13 @@ export class LibraryService {
     if (!code || !library.me) return;
     forgetGroup();
     this.joinGroup(code);
+  }
+
+  /** Takes you out of a group; it disappears from this account. */
+  leaveGroup(id: string): void {
+    this.apply(this.http.post<Library>(`/api/library/groups/${id}/leave`, {}), () => {
+      if (this.groupId() === id) this.selectGroup(null);
+    });
   }
 
   deleteGroup(id: string): void {
