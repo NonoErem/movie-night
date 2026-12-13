@@ -40,6 +40,24 @@ describe('FilmsService', () => {
     expect(url.searchParams.get('with_genres')).toBe('35|80');
   });
 
+  it('lists the films most people have seen, page by page', async () => {
+    vi.stubEnv('TMDB_READ_TOKEN', 'test-token');
+    const fake = vi.fn().mockResolvedValue(Response.json({ results: [{ id: 155, title: 'The Dark Knight', release_date: '2008-07-16', overview: 'Batman.', genre_ids: [80] }] }));
+    vi.stubGlobal('fetch', fake);
+
+    const result = await service.wellKnown(3);
+    const url = fake.mock.calls[0][0] as URL;
+    expect(url.searchParams.get('sort_by')).toBe('vote_count.desc');
+    expect(url.searchParams.get('page')).toBe('3');
+    expect(result).toEqual({ source: 'tmdb', films: [expect.objectContaining({ id: 155, title: 'The Dark Knight', genres: ['Crime'] })] });
+  });
+
+  it('offers the samples once without a token', async () => {
+    vi.stubEnv('TMDB_READ_TOKEN', '');
+    expect((await service.wellKnown(1)).films.length).toBeGreaterThan(0);
+    expect((await service.wellKnown(2)).films).toEqual([]);
+  });
+
   it('tries again when the connection is dropped', async () => {
     vi.stubEnv('TMDB_READ_TOKEN', 'test-token');
     const fake = vi.fn()

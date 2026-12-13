@@ -22,6 +22,14 @@ describe('Films API (e2e)', () => {
     expect(res.body.films[0].title).toBe('Paddington 2');
   });
 
+  it('GET /api/films/well-known takes a page from 1 to 25', async () => {
+    const res = await request(app.getHttpServer()).get('/api/films/well-known?page=1').expect(200);
+    expect(res.body.films.length).toBeGreaterThan(0);
+    for (const page of ['0', '26', 'x', '1.5', '']) {
+      await request(app.getHttpServer()).get(`/api/films/well-known?page=${page}`).expect(400);
+    }
+  });
+
   it('GET /api/films/translations knows only the offered languages', async () => {
     await request(app.getHttpServer()).get('/api/films/translations?lang=fr&ids=1,-2,x').expect(200, {});
     await request(app.getHttpServer()).get('/api/films/translations?lang=toString&ids=1').expect(400);

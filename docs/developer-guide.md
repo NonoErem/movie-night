@@ -42,7 +42,7 @@ api/src/
     join.controller.ts       POST /api/join
   films/
     film.ts                  Film type
-    films.controller.ts      GET /api/films and /api/films/translations
+    films.controller.ts      GET /api/films, /api/films/well-known and /api/films/translations
     films.service.ts         Searches TMDB, or the samples without a token
     sample-films.ts          The 8 offline films (negative ids)
     tmdb-genres.ts           TMDB genre id to name
@@ -82,6 +82,7 @@ web/src/app/
     film-card.*              A film with its watchlist button and stars
     our-films.ts             "Our films" page
   tonight/                   "Tonight" page and the live vote panel
+  profile/                   "Taste" page: rate well-known films one at a time until 10 are rated
 ```
 
 A **controller** receives a web request, a **service** holds the logic, and a **module** connects them.
@@ -155,6 +156,7 @@ Returning the whole library keeps the code simple. It would be wasteful with tho
 | `POST /api/library/me` | `{ memberId }` or `{ name }`, signed in | Library |
 | `POST /api/join` | `{ code }` (invite) or `{ group }` (a group's code), signed in | Nothing (204) |
 | `GET /api/films` | `?q=title` | `{ source, films }` |
+| `GET /api/films/well-known` | `?page=1` to `25`: the most voted films on TMDB, 20 a page (samples without a token) | `{ source, films }` |
 | `GET /api/films/translations` | `?lang=fr&ids=1,2` (40 at most) | `{ id: { title?, overview?, posterUrl? } }` |
 | `GET /api/library` | | Library |
 | `POST /api/library/members` | `{ name, groupId? }`, the person joins that group | Library |

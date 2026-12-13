@@ -88,6 +88,13 @@ Rate films you disliked too. That is how the app learns what to avoid.
 can see). The group bar is not on **Search**. Films you rated but took off your list are still used for suggestions,
 and suggestions only count the watchlists of the people watching.
 
+### Build your taste profile
+
+New here? Open **Taste**. It shows well-known films one at a time, the most watched first. Click a star to rate one,
+or **Haven't seen it** to skip it (this device remembers, so it will not come back). A bar shows how many you have
+rated; at 10, your profile is ready and suggestions know your taste. You can keep going with **Rate more films**.
+Films you rated anywhere else count too.
+
 ## 4. Choose tonight's film
 
 1. Open **Tonight**.
