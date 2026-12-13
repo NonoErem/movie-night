@@ -28,6 +28,8 @@ describe('Films API (e2e)', () => {
     for (const page of ['0', '26', 'x', '1.5', '']) {
       await request(app.getHttpServer()).get(`/api/films/well-known?page=${page}`).expect(400);
     }
+    await request(app.getHttpServer()).get('/api/films/well-known?page=1&kind=lesser').expect(200);
+    await request(app.getHttpServer()).get('/api/films/well-known?page=1&kind=toString').expect(400);
   });
 
   it('GET /api/films/translations knows only the offered languages', async () => {

@@ -82,7 +82,8 @@ web/src/app/
     film-card.*              A film with its watchlist button and stars
     our-films.ts             "Our films" page
   tonight/                   "Tonight" page and the live vote panel
-  profile/                   "Taste" page: rate well-known films one at a time until 10 are rated
+  profile/                   "Taste" page: rate films one at a time until 10 are rated; taste-learning.ts mixes
+                             famous and less famous films and ranks kinds of film skipped twice or more lower
 ```
 
 A **controller** receives a web request, a **service** holds the logic, and a **module** connects them.
@@ -156,7 +157,7 @@ Returning the whole library keeps the code simple. It would be wasteful with tho
 | `POST /api/library/me` | `{ memberId }` or `{ name }`, signed in | Library |
 | `POST /api/join` | `{ code }` (invite) or `{ group }` (a group's code), signed in | Nothing (204) |
 | `GET /api/films` | `?q=title` | `{ source, films }` |
-| `GET /api/films/well-known` | `?page=1` to `25`: the most voted films on TMDB, 20 a page (samples without a token) | `{ source, films }` |
+| `GET /api/films/well-known` | `?page=1` to `25`, `&kind=famous` (default: the most voted films on TMDB) or `lesser` (rated 7+, 1,500 to 6,000 votes); 20 a page; superhero films carry `tags: ['Superhero']` (samples without a token) | `{ source, films }` |
 | `GET /api/films/translations` | `?lang=fr&ids=1,2` (40 at most) | `{ id: { title?, overview?, posterUrl? } }` |
 | `GET /api/library` | | Library |
 | `POST /api/library/members` | `{ name, groupId? }`, the person joins that group | Library |

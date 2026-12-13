@@ -1,22 +1,30 @@
 import { HttpClient } from '@angular/common/http';
 import { Component, computed, effect, inject, signal, untracked } from '@angular/core';
 import { RouterLink } from '@angular/router';
+import { forkJoin, map } from 'rxjs';
 import { Film, FilmSearchResult } from '../films/film';
 import { Poster } from '../films/poster';
 import { FilmTextService } from '../i18n/film-text.service';
 import { LanguageService } from '../i18n/language.service';
 import { LibraryService } from '../library/library.service';
 import { MAX_STARS } from '../library/rating';
+import { SkipCounts, TagCount, counted, interleave, pickNext } from './taste-learning';
 
 /** Films to rate before suggestions know someone's taste. */
 export const GOAL = 10;
-/** The API offers this many pages of films. */
+/** The API offers this many pages of each kind of film. */
 const LAST_PAGE = 25;
+/** Fetch more films when fewer than this are left to choose from, so better ones can come up. */
+const MIN_CHOICE = 15;
 const UNSEEN_KEY = (memberId: string) => `movie-night.unseen.${memberId}`;
+const SKIPS_KEY = (memberId: string) => `movie-night.taste-skips.${memberId}`;
+
+type Kind = 'famous' | 'lesser';
 
 /**
- * One well-known film at a time: rate it, or say you have not seen it, until GOAL films are rated.
- * Films you have not seen are remembered on this device, so they do not come back.
+ * One film at a time: rate it, or say you have not seen it, until GOAL films are rated. Mostly
+ * famous films, with some less famous ones. Kinds of film someone keeps skipping (superhero films,
+ * a genre) come up less. Skipped films and what was learned from them stay on this device.
  */
 @Component({
   selector: 'app-taste-profile',
@@ -34,16 +42,19 @@ export class TasteProfile {
   protected readonly max = MAX_STARS;
 
   private readonly films = signal<Film[]>([]);
-  private page = 0;
+  private readonly pages: Record<Kind, number> = { famous: 0, lesser: 0 };
+  private readonly finished: Record<Kind, boolean> = { famous: false, lesser: false };
   protected readonly loading = signal(false);
   protected readonly failed = signal(false);
   protected readonly noMore = signal(false);
   /** Answered on this visit, whether rated or not seen. */
   private readonly answered = signal(new Set<number>());
-  /** Bumped when the not-seen list changes, so it is read again. */
-  private readonly unseenVersion = signal(0);
+  /** Bumped when what is stored on this device changes, so it is read again. */
+  private readonly stored = signal(0);
   /** After reaching the goal, the person may carry on. */
   protected readonly keepGoing = signal(false);
+  /** The film on screen. Kept until answered, so films arriving meanwhile do not replace it. */
+  protected readonly current = signal<Film | undefined>(undefined);
 
   protected readonly member = this.library.currentMember;
   protected readonly ratedCount = computed(() => {
@@ -53,21 +64,27 @@ export class TasteProfile {
   protected readonly done = computed(() => this.ratedCount() >= GOAL);
 
   private readonly unseen = computed(() => {
-    this.unseenVersion();
+    this.stored();
     const me = this.member();
     return new Set<number>(me ? JSON.parse(localStorage.getItem(UNSEEN_KEY(me.id)) ?? '[]') : []);
   });
-
-  /** The next film this person has neither rated nor passed. */
-  protected readonly current = computed(() => {
+  private readonly skips = computed<SkipCounts>(() => {
+    this.stored();
     const me = this.member();
-    if (!me) return undefined;
+    return me ? JSON.parse(localStorage.getItem(SKIPS_KEY(me.id)) ?? '{}') : {};
+  });
+
+  /** Films this person has neither rated nor passed, in list order. */
+  private readonly candidates = computed(() => {
+    const me = this.member();
+    if (!me) return [];
     const answered = this.answered();
     const unseen = this.unseen();
-    return this.films().find(
+    return this.films().filter(
       (f) => !answered.has(f.id) && !unseen.has(f.id) && !this.library.entry(f.id)?.ratings[me.id],
     );
   });
+
   protected readonly shown = computed(() => {
     const film = this.current();
     return film && this.filmText.film(film);
@@ -77,9 +94,16 @@ export class TasteProfile {
   );
 
   constructor() {
-    // Fetches the next page whenever every film shown so far has been answered.
+    // Shows the next film once the last one is answered.
     effect(() => {
-      const needMore = this.member() && !this.current() && !this.loading() && !this.noMore() && !this.failed();
+      if (this.current() || !this.member()) return;
+      const next = pickNext(this.candidates(), this.skips());
+      if (next) this.current.set(next);
+    });
+    // Keeps enough films to choose from.
+    effect(() => {
+      const needMore =
+        this.member() && this.candidates().length < MIN_CHOICE && !this.loading() && !this.noMore() && !this.failed();
       if (needMore) untracked(() => this.loadMore());
     });
   }
@@ -88,40 +112,54 @@ export class TasteProfile {
     const film = this.current();
     if (!film) return;
     this.library.rate(film, stars);
-    this.answer(film);
+    this.answer(film, 'rated');
   }
 
   protected notSeen(): void {
     const film = this.current();
     const me = this.member();
     if (!film || !me) return;
-    const list = [...this.unseen(), film.id];
-    localStorage.setItem(UNSEEN_KEY(me.id), JSON.stringify(list));
-    this.unseenVersion.update((v) => v + 1);
-    this.answer(film);
+    localStorage.setItem(UNSEEN_KEY(me.id), JSON.stringify([...this.unseen(), film.id]));
+    this.answer(film, 'skipped');
   }
 
   protected retry(): void {
     this.failed.set(false);
   }
 
-  private answer(film: Film): void {
+  private answer(film: Film, answer: keyof TagCount): void {
+    const me = this.member();
+    if (me) localStorage.setItem(SKIPS_KEY(me.id), JSON.stringify(counted(this.skips(), film, answer)));
+    this.stored.update((v) => v + 1);
     this.answered.update((set) => new Set(set).add(film.id));
+    this.current.set(undefined);
   }
 
+  /** The next page of each kind of film that has more. */
   private loadMore(): void {
-    if (this.page >= LAST_PAGE) {
+    const kinds = (['famous', 'lesser'] as const).filter((kind) => !this.finished[kind]);
+    if (!kinds.length) {
       this.noMore.set(true);
       return;
     }
     this.loading.set(true);
-    const page = this.page + 1;
-    this.http.get<FilmSearchResult>(`/api/films/well-known?page=${page}`).subscribe({
-      next: ({ films }) => {
-        this.page = page;
-        if (!films.length) this.noMore.set(true);
+    const requests = kinds.map((kind) =>
+      this.http
+        .get<FilmSearchResult>(`/api/films/well-known?page=${this.pages[kind] + 1}&kind=${kind}`)
+        .pipe(map(({ films }) => [kind, films] as const)),
+    );
+    forkJoin(requests).subscribe({
+      next: (results) => {
+        const fetched: Record<Kind, Film[]> = { famous: [], lesser: [] };
+        for (const [kind, films] of results) {
+          this.pages[kind]++;
+          if (!films.length || this.pages[kind] >= LAST_PAGE) this.finished[kind] = true;
+          fetched[kind] = films;
+        }
         const known = new Set(this.films().map((f) => f.id));
-        this.films.update((list) => [...list, ...films.filter((f) => !known.has(f.id))]);
+        const fresh = interleave(fetched.famous, fetched.lesser).filter((f) => !known.has(f.id) && known.add(f.id));
+        this.films.update((list) => [...list, ...fresh]);
+        if (this.finished.famous && this.finished.lesser) this.noMore.set(true);
         this.loading.set(false);
       },
       error: () => {

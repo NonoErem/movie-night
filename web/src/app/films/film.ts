@@ -6,6 +6,8 @@ export interface Film {
   genres: string[];
   /** A TMDB poster. Sample films have none. */
   posterUrl?: string;
+  /** Themes beyond genres, such as 'Superhero'. Only on the taste profile's films. */
+  tags?: string[];
 }
 
 export interface FilmSearchResult {
