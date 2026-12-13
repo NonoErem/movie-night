@@ -32,6 +32,16 @@ describe('Films API (e2e)', () => {
     await request(app.getHttpServer()).get('/api/films/well-known?page=1&kind=toString').expect(400);
   });
 
+  it('sends the films\' text in the asked language with search and the taste profile', async () => {
+    const search = await request(app.getHttpServer()).get('/api/films?q=paddington&lang=fr').expect(200);
+    // Sample films exist in English only, so there is nothing to add, but the language is confirmed.
+    expect(search.body).toMatchObject({ lang: 'fr', translations: {} });
+    const english = await request(app.getHttpServer()).get('/api/films?q=paddington&lang=en').expect(200);
+    expect(english.body.translations).toBeUndefined();
+    await request(app.getHttpServer()).get('/api/films?q=paddington&lang=toString').expect(400);
+    await request(app.getHttpServer()).get('/api/films/well-known?page=1&lang=de').expect(400);
+  });
+
   it('GET /api/films/translations knows only the offered languages', async () => {
     await request(app.getHttpServer()).get('/api/films/translations?lang=fr&ids=1,-2,x').expect(200, {});
     await request(app.getHttpServer()).get('/api/films/translations?lang=toString&ids=1').expect(400);

@@ -89,6 +89,10 @@ export class TasteProfile {
     const film = this.current();
     return film && this.filmText.film(film);
   });
+  protected readonly waiting = computed(() => {
+    const film = this.current();
+    return !!film && this.filmText.pending(film);
+  });
   protected readonly genres = computed(() =>
     (this.current()?.genres ?? []).map((genre) => this.i18n.text().genre(genre)).join(', '),
   );
@@ -145,8 +149,8 @@ export class TasteProfile {
     this.loading.set(true);
     const requests = kinds.map((kind) =>
       this.http
-        .get<FilmSearchResult>(`/api/films/well-known?page=${this.pages[kind] + 1}&kind=${kind}`)
-        .pipe(map(({ films }) => [kind, films] as const)),
+        .get<FilmSearchResult>(`/api/films/well-known?page=${this.pages[kind] + 1}&kind=${kind}${this.filmText.langParam()}`)
+        .pipe(map((result) => [kind, this.filmText.remember(result).films] as const)),
     );
     forkJoin(requests).subscribe({
       next: (results) => {

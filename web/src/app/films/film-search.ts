@@ -1,5 +1,6 @@
 import { HttpErrorResponse, httpResource } from '@angular/common/http';
 import { Component, computed, DestroyRef, inject, signal } from '@angular/core';
+import { FilmTextService } from '../i18n/film-text.service';
 import { LanguageService } from '../i18n/language.service';
 import { FilmCard } from '../library/film-card';
 import { FilmSearchResult } from './film';
@@ -22,9 +23,15 @@ export class FilmSearch {
     inject(DestroyRef).onDestroy(() => clearTimeout(this.pause));
   }
 
-  /** Reloads whenever the query changes, cancelling the previous request. */
+  private readonly filmText = inject(FilmTextService);
+
+  /**
+   * Reloads whenever the query changes, cancelling the previous request. In French the films'
+   * French text comes with them, so they are not shown in English first.
+   */
   protected readonly results = httpResource<FilmSearchResult>(
-    () => `/api/films?q=${encodeURIComponent(this.query())}`,
+    () => `/api/films?q=${encodeURIComponent(this.query())}${this.filmText.langParam()}`,
+    { parse: (body) => this.filmText.remember(body as FilmSearchResult) },
   );
 
   /** The API answers 502 when it is running but the film database is not. */

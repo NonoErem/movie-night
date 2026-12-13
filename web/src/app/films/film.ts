@@ -13,4 +13,7 @@ export interface Film {
 export interface FilmSearchResult {
   source: 'sample' | 'tmdb';
   films: Film[];
+  /** Asked for with ?lang=fr: the films' text in that language, keyed by film id. */
+  lang?: 'fr';
+  translations?: Record<string, { title?: string; overview?: string; posterUrl?: string }>;
 }

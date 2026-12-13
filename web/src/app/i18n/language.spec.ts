@@ -1,6 +1,7 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
+import { FilmSearch } from '../films/film-search';
 import { FilmCard } from '../library/film-card';
 import { LibraryService } from '../library/library.service';
 import { LanguageService } from './language.service';
@@ -30,6 +31,8 @@ describe('Choosing a language', () => {
     library.load();
     TestBed.inject(HttpTestingController).expectOne('/api/library').flush({ members: [{ id: 'a', name: 'Sam' }], entries: [] });
     const { fixture, text, http } = await card();
+    // Nothing in English while the French text is on its way.
+    expect(fixture.nativeElement.classList).toContain('translating');
 
     http
       .expectOne('/api/films/translations?lang=fr&ids=9')
@@ -37,11 +40,40 @@ describe('Choosing a language', () => {
     await fixture.whenStable();
 
     expect(text()).toContain('Le Voyage de Chihiro');
+    expect(fixture.nativeElement.classList).not.toContain('translating');
     expect(text()).toContain('Familial');
     expect(text()).toContain('Ajouter à la liste');
 
     TestBed.inject(LibraryService).setWatchlist(film, true);
     expect(http.expectOne('/api/library/films/9/watchlist').request.body).toEqual({ film, onWatchlist: true, memberId: 'a' });
+  });
+
+  it('searches in French straight away, with no second request for the text', async () => {
+    TestBed.inject(LanguageService).select('fr');
+    const fixture = TestBed.createComponent(FilmSearch);
+    const http = TestBed.inject(HttpTestingController);
+    fixture.detectChanges();
+    http.expectOne('/api/films?q=&lang=fr').flush({ source: 'tmdb', films: [], lang: 'fr', translations: {} });
+    fixture.componentInstance['query'].set('chihiro');
+    fixture.detectChanges();
+    http
+      .expectOne('/api/films?q=chihiro&lang=fr')
+      .flush({ source: 'tmdb', films: [film], lang: 'fr', translations: { 9: { title: 'Le Voyage de Chihiro' } } });
+    await fixture.whenStable();
+
+    const shown = fixture.nativeElement.querySelector('app-film-card');
+    expect(shown.textContent).toContain('Le Voyage de Chihiro');
+    expect(shown.classList).not.toContain('translating');
+    http.expectNone((request) => request.url.includes('translations'));
+  });
+
+  it('shows the English text if the French one cannot be fetched', async () => {
+    TestBed.inject(LanguageService).select('fr');
+    const { fixture, text, http } = await card();
+    http.expectOne('/api/films/translations?lang=fr&ids=9').flush('down', { status: 502, statusText: 'Bad Gateway' });
+    await fixture.whenStable();
+    expect(fixture.nativeElement.classList).not.toContain('translating');
+    expect(text()).toContain('Spirited Away');
   });
 
   it('asks for no translation in English, and remembers the choice', async () => {

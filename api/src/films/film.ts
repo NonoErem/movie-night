@@ -25,4 +25,7 @@ export interface FilmTranslation {
 export interface FilmSearchResult {
   source: 'sample' | 'tmdb';
   films: Film[];
+  /** With ?lang=fr: the films' text in that language, so the screen need not show English first. */
+  lang?: TranslationLanguage;
+  translations?: Record<number, FilmTranslation>;
 }
