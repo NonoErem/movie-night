@@ -31,6 +31,7 @@ describe('Films API (e2e)', () => {
     await request(app.getHttpServer()).get('/api/films/well-known?page=1&kind=lesser').expect(200);
     await request(app.getHttpServer()).get('/api/films/well-known?page=1&kind=toString').expect(400);
     await request(app.getHttpServer()).get('/api/films/well-known?page=1&genre=Horror').expect(200);
+    await request(app.getHttpServer()).get('/api/films/well-known?page=1&kind=world').expect(200);
     await request(app.getHttpServer()).get('/api/films/well-known?page=1&genre=constructor').expect(400);
   });
 

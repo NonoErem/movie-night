@@ -71,10 +71,13 @@ const DECAY = 0.95;
  * the profile has seen little of, so ten films cover many tastes.
  */
 export function pickNext(candidates: readonly Film[], counts: SkipCounts): Film | undefined {
+  const fames = wantedFames(counts);
   let best: Film | undefined;
   let bestScore = -1;
   candidates.forEach((film, index) => {
-    const score = likelihood(counts, film) * (film.genres.length ? variety(counts, film) : 1) * DECAY ** index;
+    const fame = fameOf(film);
+    const known = !fame || fames.has(fame) ? 1 : UNWANTED_FAME;
+    const score = known * likelihood(counts, film) * (film.genres.length ? variety(counts, film) : 1) * DECAY ** index;
     if (score > bestScore) {
       best = film;
       bestScore = score;
@@ -83,16 +86,53 @@ export function pickNext(candidates: readonly Film[], counts: SkipCounts): Film 
   return best;
 }
 
-/** Two famous films, then a less famous one, then one of the genre being explored, and so on. */
-export function interleave(famous: readonly Film[], lesser: readonly Film[], genre: readonly Film[] = []): Film[] {
+/**
+ * Two famous films, then a less famous one, one of the genre being explored and one of world
+ * cinema, and so on.
+ */
+export function interleave(
+  famous: readonly Film[],
+  lesser: readonly Film[],
+  genre: readonly Film[] = [],
+  world: readonly Film[] = [],
+): Film[] {
   const mixed: Film[] = [];
   let f = 0;
   let l = 0;
   let g = 0;
-  while (f < famous.length || l < lesser.length || g < genre.length) {
+  let w = 0;
+  while (f < famous.length || l < lesser.length || g < genre.length || w < world.length) {
     for (let i = 0; i < 2 && f < famous.length; i++) mixed.push(famous[f++]);
     if (l < lesser.length) mixed.push(lesser[l++]);
     if (g < genre.length) mixed.push(genre[g++]);
+    if (w < world.length) mixed.push(world[w++]);
   }
   return mixed;
 }
+
+/** How famous a film is, as the API tags it. */
+export type Fame = 'Blockbuster' | 'Well known' | 'Little known';
+
+/**
+ * Whether to look for films of this fame. Someone who skipped three blockbusters (or five with one
+ * rated) gets no new ones, and the ones waiting come last: less famous films come instead. Likewise
+ * for little known films and someone who only knows famous ones. Two skips may be chance.
+ */
+export function wantsFame(counts: SkipCounts, fame: Fame): boolean {
+  return likelihood(counts, { id: 0, title: '', year: null, overview: '', genres: [], tags: [fame] }) > 0.4;
+}
+
+/** How much a film of a fame someone does not know still counts: it comes when little else is left. */
+const UNWANTED_FAME = 0.2;
+
+const FAMES: readonly Fame[] = ['Blockbuster', 'Well known', 'Little known'];
+
+/** The fames to look for. If every one is skipped, all of them: there is nothing better to offer. */
+export function wantedFames(counts: SkipCounts): Set<Fame> {
+  const wanted = FAMES.filter((fame) => wantsFame(counts, fame));
+  return new Set(wanted.length ? wanted : FAMES);
+}
+
+/** A film's fame, as the API tagged it. Undefined for sample films. */
+export const fameOf = (film: Film): Fame | undefined =>
+  film.tags?.find((tag): tag is Fame => (FAMES as readonly string[]).includes(tag));

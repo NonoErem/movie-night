@@ -1,5 +1,5 @@
 import { Film } from '../films/film';
-import { SkipCounts, counted, interleave, likelihood, pickNext, variety, withoutFullSagas } from './taste-learning';
+import { SkipCounts, counted, interleave, likelihood, pickNext, variety, wantedFames, wantsFame, withoutFullSagas } from './taste-learning';
 
 const film = (id: number, genres: string[], tags?: string[]): Film => ({ id, title: `Film ${id}`, year: 2000, overview: '', genres, tags });
 
@@ -23,6 +23,37 @@ describe('Taste learning', () => {
     // Rated, so no skip lowers it: only variety puts the horror film ten places down first.
     const list = [...[10, 11, 12, 13, 14, 15, 16, 17, 18].map((id) => film(id, ['Action'])), film(19, ['Horror'])];
     expect(pickNext(list, counts)?.id).toBe(19);
+  });
+
+  it('stops fetching blockbusters for someone who skips them, but not after one skip', () => {
+    const blockbuster = (id: number) => film(id, ['Drama'], ['Blockbuster']);
+    let counts: SkipCounts = counted({}, blockbuster(1), 'skipped');
+    counts = counted(counts, blockbuster(2), 'skipped');
+    expect(wantsFame(counts, 'Blockbuster')).toBe(true);
+    counts = counted(counts, blockbuster(3), 'skipped');
+    expect(wantsFame(counts, 'Blockbuster')).toBe(false);
+    expect(wantsFame(counts, 'Little known')).toBe(true);
+    counts = counted(counts, blockbuster(4), 'rated');
+    expect(wantsFame(counts, 'Blockbuster')).toBe(true);
+  });
+
+  it('puts blockbusters last for someone who does not know them', () => {
+    let counts: SkipCounts = {};
+    for (const id of [1, 2, 3]) counts = counted(counts, film(id, ['Drama'], ['Blockbuster']), 'skipped');
+    const list = [
+      ...[10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20].map((id) => film(id, ['Comedy'], ['Blockbuster'])),
+      film(30, ['Comedy'], ['Little known']),
+    ];
+    expect(pickNext(list, counts)?.id).toBe(30);
+  });
+
+  it('looks for every level of fame again once all of them are skipped', () => {
+    let counts: SkipCounts = {};
+    for (const fame of ['Blockbuster', 'Well known', 'Little known']) {
+      for (const id of [1, 2, 3]) counts = counted(counts, film(id, [], [fame]), 'skipped');
+    }
+    expect([...wantedFames(counts)]).toEqual(['Blockbuster', 'Well known', 'Little known']);
+    expect([...wantedFames(counted({}, film(3, [], ['Blockbuster']), 'skipped'))]).toHaveLength(3);
   });
 
   it('leaves out sagas already shown twice', () => {

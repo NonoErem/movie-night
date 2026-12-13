@@ -46,6 +46,7 @@ describe('Taste profile', () => {
     expect(await serve([film(1), film(2), film(3)])).toEqual([
       '/api/films/well-known?page=1&kind=famous',
       '/api/films/well-known?page=1&kind=lesser',
+      '/api/films/well-known?page=1&kind=world',
       '/api/films/well-known?page=1&genre=Comedy',
     ]);
     expect(title()).toBe('Film 1');
@@ -170,5 +171,32 @@ describe('Taste profile', () => {
     button('Haven’t seen it / Don’t remember').click();
     await fixture.whenStable();
     expect(title()).toBe('Film 4');
+  });
+
+  it('shows less famous films to someone who keeps skipping blockbusters', async () => {
+    const tagged = (id: number, fame: string) => film(id, [fame]);
+    const { fixture, button, title, serve } = await open();
+    // 33 films, enough to choose from: nothing more is fetched until four are answered.
+    const blockbusters = (ids: number[]) => ids.map((id) => tagged(id, 'Blockbuster'));
+    const list = [...blockbusters([1, 2, 3, 4, 5, 6, 7, 8, 9, 10]), tagged(20, 'Well known')];
+    await serve([...list, ...blockbusters(Array.from({ length: 22 }, (_, i) => 30 + i))], []);
+    const skip = async () => {
+      button('Haven’t seen it / Don’t remember').click();
+      await fixture.whenStable();
+    };
+    expect(title()).toBe('Film 1');
+    await skip();
+    await skip();
+    // Without learning, Film 3 would come next. The less famous film, eight places down, comes first.
+    expect(title()).toBe('Film 20');
+    await skip();
+    expect(title()).toBe('Film 3');
+    // A third blockbuster skipped: blockbusters are no longer fetched.
+    await skip();
+
+    // And no more blockbusters are fetched: genres come from the less famous films too.
+    const asked = await serve([], [tagged(21, 'Little known')]);
+    expect(asked.some((url) => url.includes('kind=famous'))).toBe(false);
+    expect(asked).toContain('/api/films/well-known?page=1&genre=Animation&kind=lesser');
   });
 });

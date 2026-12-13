@@ -46,7 +46,7 @@ describe('FilmsService', () => {
 
   it('lists the films most people have seen, page by page', async () => {
     vi.stubEnv('TMDB_READ_TOKEN', 'test-token');
-    const fake = vi.fn(async () => Response.json({ results: [{ id: 155, title: 'The Dark Knight', release_date: '2008-07-16', overview: 'Batman.', genre_ids: [80] }] }));
+    const fake = vi.fn(async (_url: URL) => Response.json({ results: [{ id: 155, title: 'The Dark Knight', release_date: '2008-07-16', overview: 'Batman.', genre_ids: [80] }] }));
     vi.stubGlobal('fetch', fake);
 
     const result = await service.wellKnown(3);
@@ -72,7 +72,7 @@ describe('FilmsService', () => {
     const list = fake.mock.calls.map(([url]) => url).find((url) => !url.searchParams.has('with_keywords'))!;
     expect(list.searchParams.get('vote_count.lte')).toBe('6000');
     expect(list.searchParams.get('vote_average.gte')).toBe('7');
-    expect(result.films.map((film) => [film.title, film.tags])).toEqual([['Amadeus', undefined], ['Hero', ['Superhero']]]);
+    expect(result.films.map((film) => [film.title, film.tags])).toEqual([['Amadeus', ['Little known']], ['Hero', ['Little known', 'Superhero']]]);
 
     // The superhero films are fetched once.
     const before = fake.mock.calls.length;
@@ -100,6 +100,36 @@ describe('FilmsService', () => {
     const before = details();
     await service.wellKnown(1, 'famous', 'Fantasy');
     expect(details()).toBe(before);
+  });
+
+  it('lists world cinema, and says how famous each film is', async () => {
+    vi.stubEnv('TMDB_READ_TOKEN', 'test-token');
+    const fake = vi.fn(async (url: URL) =>
+      Response.json(
+        url.pathname.startsWith('/3/movie/')
+          ? {}
+          : {
+              results: url.searchParams.has('with_keywords')
+                ? []
+                : [
+                    { id: 1, title: 'Still Walking', vote_count: 483 },
+                    { id: 2, title: 'Amélie', vote_count: 8000 },
+                    { id: 3, title: 'Interstellar', vote_count: 42249 },
+                  ],
+            },
+      ),
+    );
+    vi.stubGlobal('fetch', fake);
+
+    const result = await service.wellKnown(1, 'world');
+    const list = fake.mock.calls.map(([url]) => url).find((url) => url.pathname === '/3/discover/movie' && !url.searchParams.has('with_keywords'))!;
+    expect(list.searchParams.get('with_original_language')).toContain('ja|ko|fr');
+    expect(list.searchParams.get('vote_count.lte')).toBe('2000');
+    expect(result.films.map((film) => [film.title, film.tags])).toEqual([
+      ['Still Walking', ['Little known']],
+      ['Amélie', ['Well known']],
+      ['Interstellar', ['Blockbuster']],
+    ]);
   });
 
   it('offers the samples once without a token', async () => {

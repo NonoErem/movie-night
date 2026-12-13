@@ -1,6 +1,6 @@
 import { BadRequestException, Controller, Get, Query } from '@nestjs/common';
 import { TRANSLATIONS, type FilmSearchResult, type FilmTranslation, type TranslationLanguage } from './film.js';
-import { FilmsService } from './films.service.js';
+import { FilmsService, WELL_KNOWN_KINDS, type WellKnownKind } from './films.service.js';
 import { GENRE_NAMES } from './tmdb-genres.js';
 
 /** Enough for a screenful, and a limit on what one request asks of TMDB. */
@@ -37,14 +37,14 @@ export class FilmsController {
     if (!(number >= 1 && number <= MAX_PAGE)) {
       throw new BadRequestException(`Page must be a number from 1 to ${MAX_PAGE}.`);
     }
-    if (kind !== undefined && kind !== 'famous' && kind !== 'lesser') {
-      throw new BadRequestException('Kind must be famous or lesser.');
+    if (kind !== undefined && !WELL_KNOWN_KINDS.includes(kind as WellKnownKind)) {
+      throw new BadRequestException(`Kind must be ${WELL_KNOWN_KINDS.join(', ')}.`);
     }
     if (genre !== undefined && (typeof genre !== 'string' || !GENRE_NAMES.includes(genre))) {
       throw new BadRequestException('Unknown genre.');
     }
     const language = this.language(lang);
-    return this.translated(await this.films.wellKnown(number, kind, genre), language);
+    return this.translated(await this.films.wellKnown(number, kind as WellKnownKind | undefined, genre), language);
   }
 
   /** GET /api/films/translations?lang=fr&ids=11,12 */
