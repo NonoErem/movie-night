@@ -84,6 +84,41 @@ describe('VoteService ballot and picks', () => {
     expect(titles(await votes.start(['s']))).toEqual(['Loved', 'A', 'B', 'C', 'D']);
   });
 
+  it('puts the films on the family\'s platforms first, or only those', async () => {
+    const films = [entry(1, 'A'), entry(2, 'B'), entry(3, 'C'), entry(4, 'D'), entry(5, 'E'), entry(6, 'On Netflix')];
+
+    expect(titles(await createWith(...films).start(['s'], undefined, { first: [6, 2] }))).toEqual([
+      'B',
+      'On Netflix',
+      'A',
+      'C',
+      'D',
+    ]);
+    expect(titles(await createWith(...films).start(['s'], undefined, { first: [6, 2], only: true }))).toEqual([
+      'B',
+      'On Netflix',
+    ]);
+    await expect(createWith(...films).start(['s'], undefined, { first: [99], only: true })).rejects.toThrow(
+      'on your platforms',
+    );
+    await expect(createWith(...films).start(['s'], undefined, { first: ['6'] })).rejects.toThrow('Unknown films');
+    await expect(createWith(...films).start(['s'], undefined, { first: [6], only: 'yes' })).rejects.toThrow(
+      'Unknown films',
+    );
+  });
+
+  it('takes the new film for the ballot from the family\'s platforms', async () => {
+    const films = [entry(1, 'A'), entry(2, 'B'), entry(3, 'C'), entry(4, 'D'), entry(5, 'E'), entry(6, 'F')];
+    const newOnes = [entry(7, 'New elsewhere', {}, false), entry(8, 'New on Netflix', {}, false)];
+
+    // Without a preference the best new film takes the last place.
+    expect(titles(await createWith(...films, ...newOnes).start(['s']))?.[4]).toMatch(/^New/);
+    // On the family's platforms, only the new film there may.
+    const ballot = titles(await createWith(...films, ...newOnes).start(['s'], undefined, { first: [1, 2, 8] }));
+    expect(ballot).toContain('New on Netflix');
+    expect(ballot).not.toContain('New elsewhere');
+  });
+
   it('refuses to start when there is nothing to vote on, keeping the state', async () => {
     const votes = createWith(entry(1, 'Hated', { s: 1 }));
     await expect(votes.start(['s'])).rejects.toThrow('nothing to vote on');

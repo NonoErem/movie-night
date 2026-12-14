@@ -76,6 +76,19 @@ describe('VotePanel actions', () => {
     return { fixture, element, http, library, receive, button };
   }
 
+  it('shows where each film on the ballot can be watched', async () => {
+    const { http, receive, button, fixture } = await open('a');
+    await receive(running);
+
+    http
+      .expectOne('/api/films/watch?country=FR&ids=1,2')
+      .flush({ 2: { stream: [{ name: 'Netflix', logoUrl: 'https://image.tmdb.org/t/p/w92/n.png' }], rent: [], buy: [] } });
+    fixture.detectChanges();
+
+    expect(button('Up').querySelector('img[alt=Netflix]')).not.toBeNull();
+    expect(button('Heat').querySelector('img[alt=Netflix]')).toBeNull();
+  });
+
   it('sends the pick for whoever "I am" and marks it when the stream confirms', async () => {
     const { http, library, receive, button, fixture } = await open('a');
     await receive(running);

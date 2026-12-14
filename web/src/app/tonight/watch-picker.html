@@ -1,0 +1,48 @@
+<details [open]="open()" (toggle)="open.set($any($event.target).open)">
+  <summary>
+    {{ i18n.text().whereToWatch }} <span class="muted">{{ summary() }}</span>
+  </summary>
+
+  <label class="country">
+    {{ i18n.text().country }}
+    <select (change)="selectCountry($event)">
+      @for (country of countries(); track country.code) {
+        <option [value]="country.code" [selected]="country.code === where.country()">{{ country.name }}</option>
+      }
+    </select>
+  </label>
+
+  @if (platforms().stream.length || platforms().shops.length) {
+    <p class="muted">{{ i18n.text().tickPlatforms }}</p>
+    @for (group of [
+      { title: i18n.text().subscriptions, list: platforms().stream },
+      { title: i18n.text().shops, list: platforms().shops },
+    ]; track group.title) {
+      @if (group.list.length) {
+        <h4>{{ group.title }}</h4>
+        <div class="platforms">
+          @for (platform of group.list; track platform.name) {
+            <button
+              type="button"
+              [attr.aria-pressed]="where.platforms().has(platform.name)"
+              (click)="where.toggle(platform.name)"
+            >
+              @if (platform.logoUrl) {
+                <img [src]="platform.logoUrl" alt="" width="20" height="20" />
+              }
+              {{ platform.name }}
+            </button>
+          }
+        </div>
+      }
+    }
+    <label class="only">
+      <input type="checkbox" [checked]="where.only()" [disabled]="!where.sorting()" (change)="setOnly($event)" />
+      {{ i18n.text().onlyOurPlatforms }}
+    </label>
+  }
+
+  <p class="muted credit">
+    {{ i18n.text().justWatch }} <a href="https://www.justwatch.com" target="_blank" rel="noopener">JustWatch</a>
+  </p>
+</details>

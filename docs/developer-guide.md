@@ -42,8 +42,10 @@ api/src/
     join.controller.ts       POST /api/join
   films/
     film.ts                  Film type
-    films.controller.ts      GET /api/films, /api/films/well-known and /api/films/translations
+    films.controller.ts      GET /api/films, /api/films/well-known, /api/films/translations, /api/films/watch
+                             and /api/films/countries
     films.service.ts         Searches TMDB, or the samples without a token
+    watch.service.ts         Where films can be watched, per country (JustWatch through TMDB), kept a day
     sample-films.ts          The 8 offline films (negative ids)
     tmdb-genres.ts           TMDB genre id to name
   library/
@@ -81,7 +83,9 @@ web/src/app/
     library.service.ts       Shared state and API calls
     film-card.*              A film with its watchlist button and stars
     our-films.ts             "Our films" page
-  tonight/                   "Tonight" page and the live vote panel
+  tonight/                   "Tonight" page and the live vote panel; where-to-watch.service.ts keeps the country,
+                             the family's platforms (localStorage) and each film's options; watch-picker and
+                             watch-badges show them
   profile/                   "Taste" page: rate films one at a time until 10 are rated; taste-learning.ts mixes
                              famous, less famous, world cinema and one-genre-at-a-time films, brings little-seen
                              genres forward, allows two films per saga and ranks kinds of film skipped twice or
@@ -163,6 +167,8 @@ Returning the whole library keeps the code simple. It would be wasteful with tho
 | `GET /api/films` | `?q=title`, optional `&lang=fr` | `{ source, films }`, plus `lang` and `translations` with `lang` |
 | `GET /api/films/well-known` | `?page=1` to `25`, optional `&lang=fr` (as for search), `&kind=famous` (default: the most voted films on TMDB), `lesser` (rated 7+, 1,500 to 6,000 votes) or `world` (rated 7.3+, 100 to 2,000 votes, not in English), optional `&genre=Horror` (one TMDB genre name; famous ones then need 500+ votes); 20 a page; every film carries its fame in `tags` (`Blockbuster` from 9,000 votes, `Well known` from 2,500, else `Little known`), superhero films also `'Superhero'`, and films of a saga `collection` (TMDB collection id, fetched once per film and remembered) (samples without a token) | `{ source, films }` |
 | `GET /api/films/translations` | `?lang=fr&ids=1,2` (40 at most) | `{ id: { title?, overview?, posterUrl? } }` |
+| `GET /api/films/watch` | `?country=FR&ids=1,2` (40 at most); variants such as "Netflix Standard with Ads" become one platform; films TMDB cannot answer for are left out; `{}` without a token | `{ id: { link?, stream: [{ name, logoUrl? }], rent, buy } }` |
+| `GET /api/films/countries` | | ISO codes JustWatch covers, `[]` without a token |
 | `GET /api/library` | | Library |
 | `POST /api/library/members` | `{ name, groupId? }`, the person joins that group | Library |
 | `POST /api/library/groups` | `{ name, memberIds }` | Library |
@@ -177,7 +183,7 @@ Returning the whole library keeps the code simple. It would be wasteful with tho
 | `GET /api/recommendations` | `?members=id1,id2`, optional `&method=genres` | `{ suggestions, ruledOut }` |
 | `GET /api/vote` | | `{ vote }`, `null` if none |
 | `GET /api/vote/events` | | Stream of `{ vote }` |
-| `POST /api/vote` | `{ members: [id] }` | `{ vote }`, replaces any running vote |
+| `POST /api/vote` | `{ members: [id], first?: [filmId], only?: boolean }`: `first` puts those suggestions ahead (films on the family's platforms), `only` keeps only them | `{ vote }`, replaces any running vote |
 | `PUT /api/vote/choices/:memberId` | `{ filmId }` | `{ vote }` |
 | `DELETE /api/vote` | | `{ vote: null }` |
 

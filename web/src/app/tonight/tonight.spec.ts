@@ -21,6 +21,7 @@ describe('Tonight: starting a vote', () => {
   });
 
   beforeEach(() => {
+    localStorage.clear();
     vi.stubGlobal('EventSource', FakeEventSource);
     TestBed.configureTestingModule({
       providers: [provideHttpClient(), provideHttpClientTesting()],
@@ -28,7 +29,8 @@ describe('Tonight: starting a vote', () => {
   });
   afterEach(() => vi.unstubAllGlobals());
 
-  async function open(...suggestions: ReturnType<typeof suggestion>[]) {
+  /** Opens Tonight for Sam, with the films' platforms as `watch` gives them (none known by default). */
+  async function openWith(watch: object, ...suggestions: ReturnType<typeof suggestion>[]) {
     const http = TestBed.inject(HttpTestingController);
     TestBed.inject(LibraryService).load();
     http.expectOne('/api/library').flush({ members: [sam], entries: [] });
@@ -41,9 +43,21 @@ describe('Tonight: starting a vote', () => {
     button('Sam').click();
     fixture.detectChanges();
     http.expectOne('/api/recommendations?members=a').flush({ suggestions, ruledOut: [] });
+    // The picker then asks for the countries, and the page where the films can be watched.
+    for (let round = 0; round < 3; round++) {
+      fixture.detectChanges();
+      await new Promise((done) => setTimeout(done));
+      http.match('/api/films/countries').forEach((request) => request.flush(['BE', 'FR']));
+      http.match((request) => request.url.startsWith('/api/films/watch')).forEach((request) => {
+        const ids = suggestions.map((s) => s.film.id).join(',');
+        expect(request.request.url).toBe(`/api/films/watch?country=FR&ids=${ids}`);
+        request.flush(watch);
+      });
+    }
     await fixture.whenStable();
     return { fixture, element, http, button };
   }
+  const open = (...suggestions: ReturnType<typeof suggestion>[]) => openWith({}, ...suggestions);
 
   it('starts a vote for the people watching', async () => {
     const { http, button } = await open(suggestion(1, 'Heat'), suggestion(2, 'Up'));
@@ -71,5 +85,59 @@ describe('Tonight: starting a vote', () => {
     await fixture.whenStable();
 
     expect(element.querySelector('[role=alert]')!.textContent).toContain('Choose who is watching.');
+  });
+
+  describe('where to watch', () => {
+    const on = (...names: string[]) => ({ stream: names.map((name) => ({ name })), rent: [], buy: [] });
+    const titles = (element: HTMLElement) =>
+      [...element.querySelectorAll('app-film-card h3')].map((h3) => h3.textContent!.trim());
+
+    async function openWithPlatforms(saved: object | null) {
+      if (saved) localStorage.setItem('movie-night.watch', JSON.stringify(saved));
+      const opened = await openWith(
+        { 1: on(), 2: on('Netflix'), 3: on('Canal+') },
+        suggestion(1, 'Heat'),
+        suggestion(2, 'Up'),
+        suggestion(3, 'Alien'),
+      );
+      opened.fixture.detectChanges();
+      return opened;
+    }
+
+    it('puts films on the family\'s platforms first, and the vote follows', async () => {
+      const { element, http, button } = await openWithPlatforms({ country: 'FR', platforms: ['Netflix'], only: false });
+
+      expect(titles(element)).toEqual(['Up', 'Heat', 'Alien']);
+      expect(element.textContent!.match(/Not on your platforms/g)).toHaveLength(2);
+
+      button('Start a vote').click();
+      expect(http.expectOne('/api/vote').request.body).toEqual({ members: ['a'], first: [2], only: false });
+    });
+
+    it('can hide the films that are on none of them', async () => {
+      const { element, button } = await openWithPlatforms({ country: 'FR', platforms: ['Netflix'], only: true });
+
+      expect(titles(element)).toEqual(['Up']);
+      expect(element.textContent).toContain('2 films hidden: not on your platforms.');
+      expect(button('Start a vote')).toBeUndefined();
+    });
+
+    it('offers the platforms tonight\'s films are on, and remembers the choice', async () => {
+      const { fixture, element, button } = await openWithPlatforms(null);
+      expect(titles(element)).toEqual(['Heat', 'Up', 'Alien']);
+      expect(element.textContent).toContain('On no platform in this country.');
+
+      button('Canal+').click();
+      fixture.detectChanges();
+      // Still open, to tick another.
+      expect(element.querySelector('details')!.open).toBe(true);
+
+      expect(titles(element)).toEqual(['Alien', 'Heat', 'Up']);
+      expect(JSON.parse(localStorage.getItem('movie-night.watch')!)).toEqual({
+        country: 'FR',
+        platforms: ['Canal+'],
+        only: false,
+      });
+    });
   });
 });

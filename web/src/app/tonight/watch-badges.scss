@@ -1,0 +1,11 @@
+:host { display: block; }
+.logos { display: flex; flex-wrap: wrap; gap: 0.35rem; margin: 0.4rem 0 0; }
+.platform { display: flex; align-items: center; gap: 0.25rem; opacity: 0.75; }
+.platform.ours { opacity: 1; }
+img { display: block; width: 1.75rem; height: 1.75rem; border-radius: 0.4rem; }
+.platform.ours img { outline: 2px solid var(--accent); outline-offset: 1px; }
+.name { font-size: 0.8rem; padding: 0.15rem 0.4rem; border-radius: 0.4rem; background: var(--surface-raised); }
+small { color: var(--muted); font-size: 0.75rem; }
+p { margin: 0.3rem 0 0; font-size: 0.85rem; }
+.off { color: var(--muted); font-style: italic; }
+a { color: inherit; }

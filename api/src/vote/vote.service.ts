@@ -21,10 +21,44 @@ export interface VoteState {
   vote: Vote | null;
 }
 
-/** The top suggestions, always with at least one new film if there is one. */
-function ballot(suggestions: Suggestion[]): Film[] {
+/** What the screen asks of the ballot: films on the family's platforms first, or only those. */
+export interface Preference {
+  first?: unknown;
+  only?: unknown;
+}
+
+/** At most every suggestion. */
+const MAX_PREFERRED = 40;
+
+/**
+ * The suggestions in the order the screen shows them: the films in `first` ahead, keeping their own
+ * order, then the others unless `only`. Without a preference, unchanged.
+ */
+function preferred(suggestions: Suggestion[], { first, only }: Preference = {}): Suggestion[] {
+  if (first === undefined) return suggestions;
+  if (
+    !Array.isArray(first) ||
+    first.length > MAX_PREFERRED ||
+    !first.every((id) => Number.isSafeInteger(id)) ||
+    (only !== undefined && typeof only !== 'boolean')
+  ) {
+    throw new BadRequestException('Unknown films to put first.');
+  }
+  const ahead = suggestions.filter((s) => first.includes(s.film.id));
+  const others = suggestions.filter((s) => !first.includes(s.film.id));
+  if (only && !ahead.length) {
+    throw new BadRequestException('None of the suggestions is on your platforms.');
+  }
+  return only ? ahead : [...ahead, ...others];
+}
+
+/**
+ * The top suggestions, always with at least one new film if there is one. With films put first
+ * (on the family's platforms), the new film is only taken from those.
+ */
+function ballot(suggestions: Suggestion[], firstCount = suggestions.length): Film[] {
   const top = suggestions.slice(0, MAX_CHOICES);
-  const newFilm = suggestions.find((s) => !s.onWatchlist);
+  const newFilm = suggestions.slice(0, firstCount).find((s) => !s.onWatchlist);
   if (newFilm && top.every((s) => s.onWatchlist)) {
     top[top.length === MAX_CHOICES ? MAX_CHOICES - 1 : top.length] = newFilm;
   }
@@ -55,8 +89,15 @@ export class VoteService {
     return this.state.value;
   }
 
-  /** `mayVote` leaves out viewers who cannot vote. Their tastes still count. */
-  async start(memberIds: unknown, mayVote: (id: string) => boolean = () => true): Promise<VoteState> {
+  /**
+   * `mayVote` leaves out viewers who cannot vote. Their tastes still count. `preference` puts the
+   * films on the family's platforms first, as the screen shows them.
+   */
+  async start(
+    memberIds: unknown,
+    mayVote: (id: string) => boolean = () => true,
+    preference?: Preference,
+  ): Promise<VoteState> {
     const { viewers, suggestions } = await this.recommendations.forMembers(memberIds);
     const voters = viewers.filter((viewer) => mayVote(viewer.id));
     if (!voters.length) {
@@ -65,7 +106,11 @@ export class VoteService {
     if (!suggestions.length) {
       throw new BadRequestException('There is nothing to vote on. Add films to the watchlist.');
     }
-    return this.publish({ films: ballot(suggestions), voters, choices: {}, winner: null });
+    const ordered = preferred(suggestions, preference);
+    const firstCount = Array.isArray(preference?.first)
+      ? ordered.filter((s) => (preference.first as unknown[]).includes(s.film.id)).length
+      : ordered.length;
+    return this.publish({ films: ballot(ordered, firstCount), voters, choices: {}, winner: null });
   }
 
   choose(memberId: string, filmId: unknown): VoteState {

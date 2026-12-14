@@ -14,6 +14,7 @@ import { FilmsService } from './films/films.service.js';
 import { LibraryController } from './library/library.controller.js';
 import { LibraryService } from './library/library.service.js';
 import { storageProviders } from './storage/storage.providers.js';
+import { WatchService } from './films/watch.service.js';
 import { RecommendationsController } from './recommendations/recommendations.controller.js';
 import { RecommendationsService } from './recommendations/recommendations.service.js';
 import { TasteService } from './taste/taste.service.js';
@@ -22,6 +23,6 @@ import { VoteService } from './vote/vote.service.js';
 
 @Module({
   controllers: [JoinController, SessionController, ConfigController, FilmsController, LibraryController, RecommendationsController, VoteController],
-  providers: [{ provide: APP_GUARD, useClass: SameOriginGuard }, { provide: APP_GUARD, useClass: AuthGuard }, { provide: APP_GUARD, useClass: RateLimitGuard }, TokenVerifier, AccessService, EmbeddingsService, FilmsService, LibraryService, ...storageProviders, RecommendationsService, TasteService, VoteService],
+  providers: [{ provide: APP_GUARD, useClass: SameOriginGuard }, { provide: APP_GUARD, useClass: AuthGuard }, { provide: APP_GUARD, useClass: RateLimitGuard }, TokenVerifier, AccessService, EmbeddingsService, FilmsService, LibraryService, ...storageProviders, RecommendationsService, TasteService, VoteService, WatchService],
 })
 export class AppModule {}

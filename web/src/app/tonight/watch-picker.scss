@@ -1,0 +1,12 @@
+:host { display: block; margin-top: 1rem; }
+details { background: var(--surface); border-radius: var(--radius); padding: 0.6rem 0.9rem; }
+summary { cursor: pointer; font-weight: 600; }
+summary .muted { font-weight: normal; margin-left: 0.35rem; }
+.country { display: flex; align-items: center; gap: 0.5rem; margin-top: 0.75rem; }
+h4 { font-size: 0.9rem; margin: 0.75rem 0 0.4rem; }
+.platforms { display: flex; flex-wrap: wrap; gap: 0.4rem; }
+.platforms button { display: inline-flex; align-items: center; gap: 0.35rem; font-size: 0.85rem; padding: 0.3rem 0.6rem; }
+.platforms img { border-radius: 0.3rem; }
+.only { display: flex; align-items: center; gap: 0.5rem; margin-top: 0.9rem; }
+.credit { margin: 0.75rem 0 0; }
+.credit a { color: inherit; }

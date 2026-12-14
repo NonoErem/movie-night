@@ -51,7 +51,7 @@ const ATTEMPTS = 5;
 const RETRY_MS = 300;
 
 /** Connections to TMDB are sometimes dropped at once, so try again before giving up. */
-async function fetchRetrying(url: URL, token: string): Promise<Response | null> {
+export async function fetchRetrying(url: URL, token: string): Promise<Response | null> {
   for (let attempt = 1; attempt <= ATTEMPTS; attempt++) {
     const response = await fetch(url, {
       headers: { Authorization: `Bearer ${token}` },
