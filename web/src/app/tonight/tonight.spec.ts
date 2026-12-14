@@ -122,6 +122,59 @@ describe('Tonight: starting a vote', () => {
       expect(button('Start a vote')).toBeUndefined();
     });
 
+    it('offers more films on the platforms when few suggestions are on them', async () => {
+      const { fixture, element, http, button } = await openWithPlatforms({
+        country: 'FR',
+        platforms: ['Netflix', 'Canal+'],
+        only: false,
+      });
+      expect(element.textContent).toContain('Only 2 suggestions are on your platforms.');
+
+      button('Find more films on our platforms').click();
+      fixture.detectChanges();
+      await new Promise((done) => setTimeout(done));
+      http
+        .expectOne('/api/recommendations?members=a&country=FR&platforms=Canal%2B%2CNetflix')
+        .flush({ suggestions: [suggestion(2, 'Up'), suggestion(4, 'Found')], ruledOut: [] });
+      const asked: string[] = [];
+      for (let round = 0; round < 3; round++) {
+        fixture.detectChanges();
+        await new Promise((done) => setTimeout(done));
+        http.match((request) => request.url.startsWith('/api/films/watch')).forEach((request) => {
+          asked.push(request.request.url);
+          request.flush({ 4: on('Netflix') });
+        });
+      }
+      // Only the new film is asked about: Up is known already.
+      expect(asked).toEqual(['/api/films/watch?country=FR&ids=4']);
+      await fixture.whenStable();
+      fixture.detectChanges();
+
+      expect(titles(element)).toEqual(['Up', 'Found']);
+      expect(element.textContent).toContain('New films now come from your platforms.');
+      button('Start a vote').click();
+      expect(http.expectOne('/api/vote').request.body).toEqual({
+        members: ['a'],
+        first: [2, 4],
+        only: false,
+        country: 'FR',
+        platforms: ['Canal+', 'Netflix'],
+      });
+
+      button('Back to the usual suggestions').click();
+      fixture.detectChanges();
+      await new Promise((done) => setTimeout(done));
+      http.expectOne('/api/recommendations?members=a');
+    });
+
+    it('does not offer more when the platforms have enough films', async () => {
+      localStorage.setItem('movie-night.watch', JSON.stringify({ country: 'FR', platforms: ['Netflix'], only: false }));
+      const films = [1, 2, 3, 4, 5].map((id) => suggestion(id, `Film ${id}`));
+      const { element } = await openWith(Object.fromEntries(films.map((s) => [s.film.id, on('Netflix')])), ...films);
+
+      expect(element.textContent).not.toContain('Find more films');
+    });
+
     it('offers the platforms tonight\'s films are on, and remembers the choice', async () => {
       const { fixture, element, button } = await openWithPlatforms(null);
       expect(titles(element)).toEqual(['Heat', 'Up', 'Alien']);

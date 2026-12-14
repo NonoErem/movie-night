@@ -51,6 +51,9 @@ describe('Films API (e2e)', () => {
     await request(app.getHttpServer()).get('/api/films/watch?country=france&ids=1').expect(400);
     await request(app.getHttpServer()).get('/api/films/watch?ids=1').expect(400);
     await request(app.getHttpServer()).get('/api/films/countries').expect(200, []);
+    // Suggestions looked for on platforms need a country and platforms.
+    await request(app.getHttpServer()).get('/api/recommendations?members=x&country=fr&platforms=Netflix').expect(400);
+    await request(app.getHttpServer()).get('/api/recommendations?members=x&country=FR').expect(400);
   });
 
   it('GET /api/films/translations knows only the offered languages', async () => {

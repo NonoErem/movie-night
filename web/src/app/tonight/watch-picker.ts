@@ -1,4 +1,3 @@
-import { httpResource } from '@angular/common/http';
 import { Component, computed, inject, input, signal } from '@angular/core';
 import { Platform } from '../films/watch';
 import { LanguageService } from '../i18n/language.service';
@@ -18,12 +17,14 @@ export class WatchPicker {
   /** Open until the family has chosen platforms, then folded; ticking one does not fold it. */
   protected readonly open = signal(!this.where.sorting());
 
-  private readonly codes = httpResource<string[]>(() => '/api/films/countries');
+  constructor() {
+    this.where.loadCountries();
+  }
 
   /** Every country JustWatch covers, by name in the app's language. */
   protected readonly countries = computed(() => {
     const names = new Intl.DisplayNames([this.i18n.language()], { type: 'region' });
-    const codes = new Set([...((this.codes.hasValue() && this.codes.value()) || []), this.where.country()]);
+    const codes = new Set([...this.where.countryCodes(), this.where.country()]);
     return [...codes]
       .map((code) => ({ code, name: names.of(code) ?? code }))
       .sort((a, b) => a.name.localeCompare(b.name, this.i18n.language()));

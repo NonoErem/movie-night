@@ -180,10 +180,10 @@ Returning the whole library keeps the code simple. It would be wasteful with tho
 | `PUT /api/library/films/:filmId/ratings/:memberId` | `{ film, stars }`, `null` removes | Library |
 | `DELETE /api/library/members/:memberId/ratings` | none; only as yourself. Removes all your ratings and notes, keeps your watchlist | Library |
 | `PUT /api/library/films/:filmId/notes/:memberId` | `{ film, note }`, `null` or empty removes | Library |
-| `GET /api/recommendations` | `?members=id1,id2`, optional `&method=genres` | `{ suggestions, ruledOut }` |
+| `GET /api/recommendations` | `?members=id1,id2`, optional `&method=genres`, optional `&country=FR&platforms=Netflix,Canal%2B`: new films only from those platforms (TMDB `with_watch_providers`, every variant's id), library films on none of them left out | `{ suggestions, ruledOut }` |
 | `GET /api/vote` | | `{ vote }`, `null` if none |
 | `GET /api/vote/events` | | Stream of `{ vote }` |
-| `POST /api/vote` | `{ members: [id], first?: [filmId], only?: boolean }`: `first` puts those suggestions ahead (films on the family's platforms), `only` keeps only them | `{ vote }`, replaces any running vote |
+| `POST /api/vote` | `{ members: [id], first?: [filmId], only?: boolean, country?, platforms?: [name] }`: `first` puts those suggestions ahead (films on the family's platforms), `only` keeps only them, `country` and `platforms` make the suggestions as `GET /api/recommendations` does with them | `{ vote }`, replaces any running vote |
 | `PUT /api/vote/choices/:memberId` | `{ filmId }` | `{ vote }` |
 | `DELETE /api/vote` | | `{ vote: null }` |
 

@@ -131,6 +131,11 @@ const EN = {
   notOnOurPlatforms: 'Not on your platforms',
   hiddenFilms: (count: number) => `${count} film${count === 1 ? '' : 's'} hidden: not on your platforms.`,
   noneOnOurPlatforms: 'None of the suggestions is on your platforms.',
+  fewOnOurPlatforms: (count: number) =>
+    count ? `Only ${count} suggestion${count === 1 ? ' is' : 's are'} on your platforms.` : 'None of the suggestions is on your platforms.',
+  findMore: 'Find more films on our platforms',
+  fromOurPlatforms: 'New films now come from your platforms.',
+  usualSuggestions: 'Back to the usual suggestions',
   rentOrBuyOn: (count: number) => `Rent or buy on ${count} site${count === 1 ? '' : 's'}`,
   rentOrBuyElsewhere: (count: number) => `or ${count} other site${count === 1 ? '' : 's'}`,
   rent: 'rent',
@@ -198,6 +203,8 @@ const FR_ERRORS: Record<string, string> = {
   'Unknown group.': 'Groupe inconnu.',
   'Unknown film.': 'Film inconnu.',
   'None of the suggestions is on your platforms.': 'Aucune suggestion n’est sur vos plateformes.',
+  'Choose a country and platforms to look for films on.':
+    'Choisissez un pays et des plateformes où chercher des films.',
   'Choose who you are first.': 'Choisissez d’abord qui vous êtes.',
   'Search is limited to 100 characters.': 'La recherche est limitée à 100 caractères.',
   'Too many requests. Wait a little and try again.': 'Trop de demandes. Attendez un peu avant de réessayer.',
@@ -350,6 +357,13 @@ const FR: Messages = {
   hiddenFilms: (count) =>
     `${count} film${count === 1 ? '' : 's'} masqué${count === 1 ? '' : 's'} : pas sur vos plateformes.`,
   noneOnOurPlatforms: 'Aucune suggestion n’est sur vos plateformes.',
+  fewOnOurPlatforms: (count) =>
+    count
+      ? `Seulement ${count} suggestion${count === 1 ? ' est' : 's sont'} sur vos plateformes.`
+      : 'Aucune suggestion n’est sur vos plateformes.',
+  findMore: 'Trouver plus de films sur nos plateformes',
+  fromOurPlatforms: 'Les nouveaux films viennent maintenant de vos plateformes.',
+  usualSuggestions: 'Revenir aux suggestions habituelles',
   rentOrBuyOn: (count) => `À louer ou acheter sur ${count} site${count === 1 ? '' : 's'}`,
   rentOrBuyElsewhere: (count) => `ou ${count} autre${count === 1 ? '' : 's'} site${count === 1 ? '' : 's'}`,
   rent: 'location',

@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { platformName, WatchService } from './watch.service.js';
+import { platformName, platformSearch, WatchService } from './watch.service.js';
 
 const provider = (provider_name: string, display_priority: number) => ({
   provider_name,
@@ -83,6 +83,36 @@ describe('WatchService', () => {
     vi.stubEnv('TMDB_READ_TOKEN', '');
     expect(await service.options([1], 'FR')).toEqual({});
     expect(await service.countries()).toEqual([]);
+  });
+
+  it('finds TMDB\'s ids for the platforms, every variant included, once a day', async () => {
+    const fake = vi.fn(async (_url: URL) =>
+      Response.json({
+        results: [
+          { provider_id: 8, provider_name: 'Netflix' },
+          { provider_id: 1796, provider_name: 'Netflix Standard with Ads' },
+          { provider_id: 381, provider_name: 'Canal+' },
+          { provider_id: 58, provider_name: 'Canal VOD' },
+        ],
+      }),
+    );
+    vi.stubGlobal('fetch', fake);
+
+    expect(await service.platformIds({ country: 'FR', platforms: ['Netflix', 'Canal VOD', 'Nowhere'] })).toEqual([
+      8, 1796, 58,
+    ]);
+    expect(await service.platformIds({ country: 'FR', platforms: ['Canal+'] })).toEqual([381]);
+    expect(fake).toHaveBeenCalledTimes(1);
+    expect(fake.mock.calls[0][0].searchParams.get('watch_region')).toBe('FR');
+  });
+
+  it('reads a platform search from a request, or refuses it', () => {
+    expect(platformSearch(undefined, undefined)).toBeUndefined();
+    expect(platformSearch('FR', 'Netflix,Canal+')).toEqual({ country: 'FR', platforms: ['Netflix', 'Canal+'] });
+    expect(platformSearch('FR', ['Netflix'])).toEqual({ country: 'FR', platforms: ['Netflix'] });
+    for (const [country, platforms] of [['FR', undefined], ['fr', 'Netflix'], ['FR', ''], ['FR', [1]], [undefined, 'Netflix']]) {
+      expect(() => platformSearch(country, platforms)).toThrow('Choose a country and platforms');
+    }
   });
 
   it('gives each platform one name', () => {

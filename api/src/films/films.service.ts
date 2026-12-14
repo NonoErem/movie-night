@@ -118,17 +118,30 @@ export class FilmsService {
     return toFilm({ ...movie, genre_ids: movie.genres?.map((genre) => genre.id) });
   }
 
-  /** Films to suggest from: popular ones in the given genres, or the samples without a token. */
-  async discover(genres: string[]): Promise<Film[]> {
+  /**
+   * Films to suggest from: popular ones in the given genres, or the samples without a token. With
+   * `on`, only films on those platforms (TMDB ids) in that country, and in any genre too, so there is
+   * more to choose from.
+   */
+  async discover(genres: string[], on?: { country: string; platformIds: number[] }): Promise<Film[]> {
     const token = process.env.TMDB_READ_TOKEN;
     if (!token) return SAMPLE_FILMS;
 
-    const url = new URL('https://api.themoviedb.org/3/discover/movie');
-    url.searchParams.set('sort_by', 'popularity.desc');
-    url.searchParams.set('vote_count.gte', '500');
-    // "|" means any of these genres.
-    if (genres.length) url.searchParams.set('with_genres', genreIds(genres).join('|'));
-    return this.fetchTmdb(url, token);
+    const url = (withGenres: boolean) => {
+      const url = new URL('https://api.themoviedb.org/3/discover/movie');
+      url.searchParams.set('sort_by', 'popularity.desc');
+      url.searchParams.set('vote_count.gte', on ? '200' : '500');
+      // "|" means any of these genres, or platforms.
+      if (withGenres && genres.length) url.searchParams.set('with_genres', genreIds(genres).join('|'));
+      if (on) {
+        url.searchParams.set('watch_region', on.country);
+        url.searchParams.set('with_watch_providers', on.platformIds.join('|'));
+      }
+      return url;
+    };
+    if (!on?.platformIds.length) return this.fetchTmdb(url(true), token);
+    const [liked, any] = await Promise.all([this.fetchTmdb(url(true), token), this.fetchTmdb(url(false), token)]);
+    return [...new Map([...liked, ...any].map((film) => [film.id, film])).values()];
   }
 
   /**

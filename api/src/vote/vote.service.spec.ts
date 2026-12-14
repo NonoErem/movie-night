@@ -1,6 +1,7 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import type { EmbeddingsService } from '../embeddings/embeddings.service.js';
 import type { FilmsService } from '../films/films.service.js';
+import type { WatchService } from '../films/watch.service.js';
 import type { LibraryService } from '../library/library.service.js';
 import type { TasteService } from '../taste/taste.service.js';
 import { RecommendationsService } from '../recommendations/recommendations.service.js';
@@ -188,5 +189,29 @@ describe('VoteService with new films', () => {
     );
     const state = await votes.start(['s']);
     expect(state.vote?.films.map((f) => f.title)).toEqual(['W1', 'W2', 'W3', 'W4', 'New one']);
+  });
+
+  it('builds the ballot from films on the family\'s platforms when asked', async () => {
+    const sam = { id: 's', name: 'Sam' };
+    const entries = [film(1, 'On Netflix'), film(2, 'Elsewhere')].map((f) => ({ film: f, onWatchlist: true, ratings: {} }));
+    const discover = vi.fn(async () => [film(50, 'Found on Netflix')]);
+    const options = (...names: string[]) => ({ stream: names.map((name) => ({ name })), rent: [], buy: [] });
+    const votes = new VoteService(
+      new RecommendationsService(
+        { get: () => ({ members: [sam], entries }) } as unknown as LibraryService,
+        { discover } as unknown as FilmsService,
+        { vectors: async () => new Map() } as unknown as EmbeddingsService,
+        { predict: async () => new Map() } as unknown as TasteService,
+        {
+          platformIds: async () => [8],
+          options: async () => ({ 1: options('Netflix'), 2: options('Canal+') }),
+        } as unknown as WatchService,
+      ),
+    );
+
+    const state = await votes.start(['s'], undefined, { on: { country: 'FR', platforms: ['Netflix'] } });
+
+    expect(state.vote?.films.map((f) => f.title)).toEqual(['On Netflix', 'Found on Netflix']);
+    expect(discover).toHaveBeenCalledWith([], { country: 'FR', platformIds: [8] });
   });
 });

@@ -20,6 +20,17 @@
   @if (results.value().suggestions.length) {
     <app-watch-picker [filmIds]="filmIds()" />
   }
+  @if (offerMore()) {
+    <div class="more">
+      <p>{{ i18n.text().fewOnOurPlatforms(onOurs()) }}</p>
+      <button type="button" (click)="wider.set(true)">{{ i18n.text().findMore }}</button>
+    </div>
+  } @else if (wider() && where.sorting()) {
+    <div class="more">
+      <p class="muted">{{ i18n.text().fromOurPlatforms }}</p>
+      <button type="button" class="link" (click)="wider.set(false)">{{ i18n.text().usualSuggestions }}</button>
+    </div>
+  }
   @if (shown().length > 1) {
     <button type="button" class="primary vote" (click)="startVote()">{{ i18n.text().startVote }}</button>
   }

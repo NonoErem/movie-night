@@ -4,6 +4,7 @@ import type { Film } from '../films/film.js';
 import type { Member } from '../library/library.js';
 import type { Suggestion } from '../recommendations/recommend.js';
 import { RecommendationsService } from '../recommendations/recommendations.service.js';
+import type { PlatformSearch } from '../films/watch.service.js';
 
 const MAX_CHOICES = 5;
 
@@ -25,6 +26,8 @@ export interface VoteState {
 export interface Preference {
   first?: unknown;
   only?: unknown;
+  /** The suggestions were looked for on the family's platforms: the ballot must be made from the same. */
+  on?: PlatformSearch;
 }
 
 /** At most every suggestion. */
@@ -98,7 +101,7 @@ export class VoteService {
     mayVote: (id: string) => boolean = () => true,
     preference?: Preference,
   ): Promise<VoteState> {
-    const { viewers, suggestions } = await this.recommendations.forMembers(memberIds);
+    const { viewers, suggestions } = await this.recommendations.forMembers(memberIds, undefined, preference?.on);
     const voters = viewers.filter((viewer) => mayVote(viewer.id));
     if (!voters.length) {
       throw new BadRequestException('Nobody watching has signed in yet, so nobody can vote.');

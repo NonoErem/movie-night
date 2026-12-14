@@ -44,6 +44,24 @@ describe('FilmsService', () => {
     expect(url.searchParams.get('with_genres')).toBe('35|80');
   });
 
+  it('discovers films on the family\'s platforms, in the liked genres and in any genre', async () => {
+    vi.stubEnv('TMDB_READ_TOKEN', 'test-token');
+    const movie = (id: number) => ({ id, title: `Film ${id}`, overview: '' });
+    const fake = vi.fn(async (url: URL) =>
+      Response.json({ results: url.searchParams.has('with_genres') ? [movie(1), movie(2)] : [movie(2), movie(3)] }),
+    );
+    vi.stubGlobal('fetch', fake);
+
+    const films = await service.discover(['Comedy'], { country: 'FR', platformIds: [8, 1796] });
+
+    expect(films.map((film) => film.id)).toEqual([1, 2, 3]);
+    for (const [url] of fake.mock.calls) {
+      expect(url.searchParams.get('watch_region')).toBe('FR');
+      expect(url.searchParams.get('with_watch_providers')).toBe('8|1796');
+    }
+    expect(fake.mock.calls.map(([url]) => url.searchParams.get('with_genres'))).toEqual(['35', null]);
+  });
+
   it('lists the films most people have seen, page by page', async () => {
     vi.stubEnv('TMDB_READ_TOKEN', 'test-token');
     const fake = vi.fn(async (_url: URL) => Response.json({ results: [{ id: 155, title: 'The Dark Knight', release_date: '2008-07-16', overview: 'Batman.', genre_ids: [80] }] }));

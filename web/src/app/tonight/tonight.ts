@@ -11,6 +11,9 @@ import { WatchBadges } from './watch-badges';
 import { WatchPicker } from './watch-picker';
 import { WhereToWatchService } from './where-to-watch.service';
 
+/** Films on a ballot, as the API puts them. */
+const BALLOT_SIZE = 5;
+
 interface Recommendations {
   suggestions: { film: Film; score: number; reasons: Reason[]; onWatchlist: boolean }[];
   ruledOut: { film: Film; reasons: Reason[] }[];
@@ -30,15 +33,27 @@ export class Tonight {
 
   private readonly ids = computed(() => [...this.watching()].sort().join(','));
 
-  /** Stays idle until somebody is selected. Reloads when ratings or the watchlist change. */
+  protected readonly where = inject(WhereToWatchService);
+  /** New films are looked for on the family's platforms only, for more choice there. */
+  protected readonly wider = signal(false);
+  /** The platform search the suggestions and the vote use, as query parameters and body fields. */
+  private readonly search = computed(() =>
+    this.wider() && this.where.sorting()
+      ? { country: this.where.country(), platforms: [...this.where.platforms()].sort() }
+      : undefined,
+  );
+
+  /** Stays idle until somebody is selected. Reloads when ratings, the watchlist or the platform search change. */
   protected readonly results = httpResource<Recommendations>(() => {
     this.library.entries();
+    const search = this.search();
+    const on = search
+      ? `&country=${search.country}&platforms=${encodeURIComponent(search.platforms.join(','))}`
+      : '';
     return this.ids()
-      ? { url: `/api/recommendations?members=${encodeURIComponent(this.ids())}` }
+      ? { url: `/api/recommendations?members=${encodeURIComponent(this.ids())}${on}` }
       : undefined;
   });
-
-  protected readonly where = inject(WhereToWatchService);
 
   /**
    * The suggestions as shown: with platforms chosen, films on them first, then those not known yet,
@@ -56,6 +71,17 @@ export class Tonight {
   });
   protected readonly hidden = computed(
     () => (this.results.hasValue() ? this.results.value().suggestions.length : 0) - this.shown().length,
+  );
+  /** How many suggestions are on the family's platforms. */
+  protected readonly onOurs = computed(() => this.shown().filter((s) => this.where.onOurs(s.film.id)).length);
+  /** More choice is offered when there are fewer films on the platforms than places on a ballot. */
+  protected readonly offerMore = computed(
+    () =>
+      this.where.sorting() &&
+      !this.wider() &&
+      this.results.hasValue() &&
+      this.filmIds().every((id) => id < 0 || this.where.options(id)) &&
+      this.onOurs() < BALLOT_SIZE,
   );
   protected readonly filmIds = computed(() =>
     this.results.hasValue() ? this.results.value().suggestions.map((s) => s.film.id) : [],
@@ -75,7 +101,7 @@ export class Tonight {
     const first = this.shown()
       .filter((s) => this.where.onOurs(s.film.id))
       .map((s) => s.film.id);
-    const preference = this.where.sorting() ? { first, only: this.where.only() } : {};
+    const preference = this.where.sorting() ? { first, only: this.where.only(), ...this.search() } : {};
     this.http.post('/api/vote', { members: [...this.watching()], ...preference }).subscribe({
       error: (response: HttpErrorResponse) =>
         this.voteError.set(response.error?.message ?? 'Could not reach the API.'),

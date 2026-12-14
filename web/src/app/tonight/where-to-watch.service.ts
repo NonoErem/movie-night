@@ -44,6 +44,19 @@ export class WhereToWatchService {
   /** Hide films that are on none of them. */
   readonly only = signal(this.start.only);
 
+  /** The countries JustWatch covers, as ISO codes, asked for once. */
+  readonly countryCodes = signal<readonly string[]>([]);
+  private countriesAsked = false;
+
+  loadCountries(): void {
+    if (this.countriesAsked) return;
+    this.countriesAsked = true;
+    this.http.get<string[]>('/api/films/countries').subscribe({
+      next: (codes) => this.countryCodes.set(codes),
+      error: () => (this.countriesAsked = false),
+    });
+  }
+
   /** Keyed by country and film id, such as "FR:129". */
   private readonly known = signal<Readonly<Record<string, WatchOptions>>>({});
   private readonly asked = new Set<string>();

@@ -179,12 +179,15 @@ export function recommend(
   catalogue: Film[] = [],
   vectors: Vectors = new Map(),
   tastes: Tastes = new Map(),
+  /** Leaves other films out, such as those on none of the family's platforms. */
+  keep: (film: Film) => boolean = () => true,
 ): Recommendations {
   const suggestions: Suggestion[] = [];
   const ruledOut: Recommendations['ruledOut'] = [];
 
   for (const entry of candidates(library, viewers, catalogue)) {
     const { film, onWatchlist } = entry;
+    if (!keep(film)) continue;
     const guesses = viewers.map((member) => guess(member, entry, library.entries, vectors, tastes.get(film.id)?.get(member.id)));
     const unhappy = guesses.find((g) => g.stars <= VETO);
     if (unhappy) {
