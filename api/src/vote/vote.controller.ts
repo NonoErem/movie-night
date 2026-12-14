@@ -1,3 +1,4 @@
+import { platformSearch } from '../films/watch.service.js';
 import { Body, Controller, Delete, Get, Param, Post, Put, Req, Sse, type MessageEvent } from '@nestjs/common';
 import { interval, map, merge, type Observable } from 'rxjs';
 import { COSTLY, Limited } from '../auth/rate-limit.guard.js';
@@ -32,15 +33,16 @@ export class VoteController {
   @Post()
   async start(
     @Req() { email }: { email?: string },
-    @Body() body?: { members?: unknown },
+    @Body() body?: { members?: unknown; first?: unknown; only?: unknown; country?: unknown; platforms?: unknown },
   ): Promise<VoteState> {
-    if (!email) return this.votes.start(body?.members);
+    const preference = { first: body?.first, only: body?.only, on: platformSearch(body?.country, body?.platforms) };
+    if (!email) return this.votes.start(body?.members, undefined, preference);
     // Someone without an account cannot vote, so the vote must not wait for them.
     const library = await this.library.get();
     if (Array.isArray(body?.members)) this.library.checkVisible(library, body.members as string[], email);
     const { owners = {} } = library;
     const withAccount = new Set(Object.values(owners));
-    return this.votes.start(body?.members, (id) => withAccount.has(id));
+    return this.votes.start(body?.members, (id) => withAccount.has(id), preference);
   }
 
   @Put('choices/:memberId')

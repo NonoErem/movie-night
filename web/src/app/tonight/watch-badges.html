@@ -1,0 +1,39 @@
+@if (options(); as options) {
+  @if (stream().length || shops().length) {
+    <span class="logos" role="list" [attr.aria-label]="i18n.text().watchOn">
+      @for (platform of stream(); track platform.name) {
+        <span role="listitem" class="platform" [class.ours]="ours(platform)">
+          @if (platform.logoUrl) {
+            <img [src]="platform.logoUrl" [alt]="platform.name" [title]="platform.name" width="28" height="28" />
+          } @else {
+            <span class="name">{{ platform.name }}</span>
+          }
+        </span>
+      }
+      @for (shop of shops(); track shop.platform.name) {
+        <span role="listitem" class="platform ours">
+          @if (shop.platform.logoUrl) {
+            <img [src]="shop.platform.logoUrl" [alt]="shop.platform.name" [title]="shop.platform.name" width="28" height="28" />
+          } @else {
+            <span class="name">{{ shop.platform.name }}</span>
+          }
+          <small>{{ shop.label }}</small>
+        </span>
+      }
+    </span>
+  }
+  @if (!compact()) {
+    @if (nowhere()) {
+      <p class="muted">{{ i18n.text().nowhere }}</p>
+    } @else if (otherShops()) {
+      <p class="muted">
+        <a [href]="options.link" target="_blank" rel="noopener">{{
+          shops().length ? i18n.text().rentOrBuyElsewhere(otherShops()) : i18n.text().rentOrBuyOn(otherShops())
+        }}</a>
+      </p>
+    }
+    @if (where.onOurs(filmId()) === false) {
+      <p class="off">{{ i18n.text().notOnOurPlatforms }}</p>
+    }
+  }
+}

@@ -2,6 +2,8 @@ import { BadRequestException, Controller, Get, Query } from '@nestjs/common';
 import { TRANSLATIONS, type FilmSearchResult, type FilmTranslation, type TranslationLanguage } from './film.js';
 import { FilmsService, WELL_KNOWN_KINDS, type WellKnownKind } from './films.service.js';
 import { GENRE_NAMES } from './tmdb-genres.js';
+import type { WatchOptions } from './watch.js';
+import { WatchService } from './watch.service.js';
 
 /** Enough for a screenful, and a limit on what one request asks of TMDB. */
 const MAX_IDS = 40;
@@ -11,7 +13,10 @@ const MAX_PAGE = 25;
 
 @Controller('films')
 export class FilmsController {
-  constructor(private readonly films: FilmsService) {}
+  constructor(
+    private readonly films: FilmsService,
+    private readonly watch: WatchService,
+  ) {}
 
   /** GET /api/films?q=heat&lang=fr. With lang, the films' French text comes too. */
   @Get()
@@ -55,10 +60,28 @@ export class FilmsController {
   ): Promise<Record<number, FilmTranslation>> {
     const language = this.language(lang);
     if (!language) throw new BadRequestException('Unknown language.');
-    // Sample films have negative ids and no translation.
+    return this.films.translations(this.ids(ids), language);
+  }
+
+  /** GET /api/films/countries: where JustWatch knows what is on which platform. */
+  @Get('countries')
+  countries(): Promise<string[]> {
+    return this.watch.countries();
+  }
+
+  /** GET /api/films/watch?country=FR&ids=11,12: where each film can be watched in that country. */
+  @Get('watch')
+  whereToWatch(@Query('country') country: unknown, @Query('ids') ids: unknown): Promise<Record<number, WatchOptions>> {
+    if (typeof country !== 'string' || !/^[A-Z]{2}$/.test(country)) {
+      throw new BadRequestException('Country must be a code such as FR.');
+    }
+    return this.watch.options(this.ids(ids), country);
+  }
+
+  /** Film ids from "11,12", at most MAX_IDS. Sample films have negative ids and are left out. */
+  private ids(ids: unknown): number[] {
     const wanted = (typeof ids === 'string' ? ids.split(',') : []).filter((id) => /^[1-9]\d{0,9}$/.test(id));
-    const unique = [...new Set(wanted.map(Number))].slice(0, MAX_IDS);
-    return this.films.translations(unique, language);
+    return [...new Set(wanted.map(Number))].slice(0, MAX_IDS);
   }
 
   /** A language the app is translated into, or undefined for English. Anything else is refused. */

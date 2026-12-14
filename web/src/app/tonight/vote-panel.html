@@ -3,6 +3,7 @@
     @if (vote.winner) {
       <h2>{{ i18n.text().tonightIs(filmText.film(vote.winner).title) }}</h2>
       <app-poster class="winner" [film]="filmText.film(vote.winner)" />
+      <app-watch-badges class="winner-badges" [filmId]="vote.winner.id" />
     } @else {
       <h2>{{ i18n.text().voteInProgress }}</h2>
       <p>{{ i18n.text().waitingFor(waitingFor().join(', ')) }}</p>
@@ -19,6 +20,7 @@
             >
               <app-poster [film]="filmText.film(film)" />
               <span>{{ filmText.film(film).title }}</span>
+              <app-watch-badges [filmId]="film.id" [compact]="true" />
             </button>
           }
         </div>

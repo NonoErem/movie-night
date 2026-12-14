@@ -1,11 +1,13 @@
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
-import { Component, DestroyRef, computed, inject, signal } from '@angular/core';
+import { Component, DestroyRef, computed, effect, inject, signal } from '@angular/core';
 import { Observable } from 'rxjs';
 import { Film } from '../films/film';
 import { Poster } from '../films/poster';
 import { FilmTextService } from '../i18n/film-text.service';
 import { LanguageService } from '../i18n/language.service';
 import { LibraryService, Member } from '../library/library.service';
+import { WatchBadges } from './watch-badges';
+import { WhereToWatchService } from './where-to-watch.service';
 
 export interface Vote {
   films: Film[];
@@ -20,7 +22,7 @@ const SILENCE_MS = 12000;
 /** The vote in progress, kept up to date by the API on every open screen. */
 @Component({
   selector: 'app-vote-panel',
-  imports: [Poster],
+  imports: [Poster, WatchBadges],
   templateUrl: './vote-panel.html',
   styleUrl: './vote-panel.scss',
 })
@@ -44,6 +46,8 @@ export class VotePanel {
   });
 
   constructor() {
+    const where = inject(WhereToWatchService);
+    effect(() => where.load(this.vote()?.films.map((film) => film.id) ?? []));
     this.listen();
     inject(DestroyRef).onDestroy(() => {
       clearTimeout(this.retry);
