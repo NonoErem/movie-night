@@ -109,7 +109,7 @@ const EN = {
   saveNote: 'Save',
   cancel: 'Cancel',
   watchlist: 'Watchlist',
-  nothingYet: 'Nothing yet. Add films from the search page.',
+  nothingYet: 'Nothing yet. Add films from the search page.',
 
   whoIsWatching: 'Who is watching tonight?',
   addMembersFirst: 'Add family members above first.',
@@ -124,18 +124,9 @@ const EN = {
 
   whereToWatch: 'Where can you watch?',
   country: 'Country',
-  tickPlatforms: 'Tick the platforms you use: films on them come first.',
-  subscriptions: 'Subscriptions and free',
-  shops: 'Rent or buy',
-  onlyOurPlatforms: 'Only films on our platforms',
-  notOnOurPlatforms: 'Not on your platforms',
-  hiddenFilms: (count: number) => `${count} film${count === 1 ? '' : 's'} hidden: not on your platforms.`,
-  noneOnOurPlatforms: 'None of the suggestions is on your platforms.',
-  fewOnOurPlatforms: (count: number) =>
-    count ? `Only ${count} suggestion${count === 1 ? ' is' : 's are'} on your platforms.` : 'None of the suggestions is on your platforms.',
-  findMore: 'Find more films on our platforms',
-  fromOurPlatforms: 'New films now come from your platforms.',
-  usualSuggestions: 'Back to the usual suggestions',
+  allPlatforms: 'Show all platforms',
+  tickPlatforms: 'Tick the platforms you use: only films on them are suggested. Tick none to see films from anywhere.',
+  noneOnOurPlatforms: 'No film to suggest on your platforms. Tick another one.',
   rentOrBuyOn: (count: number) => `Rent or buy on ${count} site${count === 1 ? '' : 's'}`,
   rentOrBuyElsewhere: (count: number) => `or ${count} other site${count === 1 ? '' : 's'}`,
   rent: 'rent',
@@ -202,7 +193,6 @@ const FR_ERRORS: Record<string, string> = {
   'Only the person who made this group can delete it.': 'Seule la personne qui a créé ce groupe peut le supprimer.',
   'Unknown group.': 'Groupe inconnu.',
   'Unknown film.': 'Film inconnu.',
-  'None of the suggestions is on your platforms.': 'Aucune suggestion n’est sur vos plateformes.',
   'Choose a country and platforms to look for films on.':
     'Choisissez un pays et des plateformes où chercher des films.',
   'Choose who you are first.': 'Choisissez d’abord qui vous êtes.',
@@ -334,7 +324,7 @@ const FR: Messages = {
   saveNote: 'Enregistrer',
   cancel: 'Annuler',
   watchlist: 'À voir',
-  nothingYet: 'Rien pour l’instant. Ajoutez des films depuis la recherche.',
+  nothingYet: 'Rien pour l’instant. Ajoutez des films depuis la recherche.',
 
   whoIsWatching: 'Qui regarde ce soir ?',
   addMembersFirst: 'Ajoutez d’abord des membres de la famille ci-dessus.',
@@ -349,21 +339,10 @@ const FR: Messages = {
 
   whereToWatch: 'Où regarder ?',
   country: 'Pays',
-  tickPlatforms: 'Cochez les plateformes que vous utilisez : leurs films passent en premier.',
-  subscriptions: 'Abonnements et gratuit',
-  shops: 'Location ou achat',
-  onlyOurPlatforms: 'Seulement les films sur nos plateformes',
-  notOnOurPlatforms: 'Pas sur vos plateformes',
-  hiddenFilms: (count) =>
-    `${count} film${count === 1 ? '' : 's'} masqué${count === 1 ? '' : 's'} : pas sur vos plateformes.`,
-  noneOnOurPlatforms: 'Aucune suggestion n’est sur vos plateformes.',
-  fewOnOurPlatforms: (count) =>
-    count
-      ? `Seulement ${count} suggestion${count === 1 ? ' est' : 's sont'} sur vos plateformes.`
-      : 'Aucune suggestion n’est sur vos plateformes.',
-  findMore: 'Trouver plus de films sur nos plateformes',
-  fromOurPlatforms: 'Les nouveaux films viennent maintenant de vos plateformes.',
-  usualSuggestions: 'Revenir aux suggestions habituelles',
+  allPlatforms: 'Voir toutes les plateformes',
+  tickPlatforms:
+    'Cochez vos plateformes : seuls leurs films sont proposés. Ne cochez rien pour voir des films de partout.',
+  noneOnOurPlatforms: 'Aucun film à proposer sur vos plateformes. Cochez-en une autre.',
   rentOrBuyOn: (count) => `À louer ou acheter sur ${count} site${count === 1 ? '' : 's'}`,
   rentOrBuyElsewhere: (count) => `ou ${count} autre${count === 1 ? '' : 's'} site${count === 1 ? '' : 's'}`,
   rent: 'location',

@@ -20,9 +20,11 @@ type TmdbCountry = Partial<Record<'link', string> & Record<'flatrate' | 'free' |
  */
 export function platformName(name: string): string {
   return name
-    .replace(/\s+(standard |basic )?with ads$/i, '')
-    .replace(/\s+amazon channel$/i, '')
-    .trim();
+    // Requests list names between commas.
+    .replace(/[\s,]+/g, ' ')
+    .trim()
+    .replace(/ (standard |basic )?with ads$/i, '')
+    .replace(/ amazon channel$/i, '');
 }
 
 /** Look for films on these platforms (by name, as the screen shows them) in this country. */
@@ -31,7 +33,7 @@ export interface PlatformSearch {
   platforms: string[];
 }
 
-const MAX_PLATFORMS = 30;
+const MAX_PLATFORMS = 100;
 const MAX_NAME = 60;
 
 /**
@@ -73,33 +75,51 @@ function platforms(...lists: (TmdbProvider[] | undefined)[]): Platform[] {
 export class WatchService {
   private readonly cached = new Map<string, { options: WatchOptions; until: number }>();
   private countryCodes?: Promise<string[]>;
-  /** Each country's platforms: TMDB's ids for each name, as platformName() gives it. */
-  private readonly idsByCountry = new Map<string, { ids: Map<string, number[]>; until: number }>();
+  /** Each country's platforms, and TMDB's ids for each name, as platformName() gives it. */
+  private readonly byCountry = new Map<string, { ids: Map<string, number[]>; list: Platform[]; until: number }>();
+
+  /** The country's platforms, best known first. Empty without a token. */
+  async platforms(country: string): Promise<Platform[]> {
+    return (await this.inCountry(country))?.list ?? [];
+  }
 
   /**
    * TMDB's ids for the platforms, every variant included ("Netflix" is also "Netflix Standard with
-   * Ads"). Unknown names are left out. Empty without a token.
+   * Ads"). Names the country does not have are left out. Undefined without a token.
    */
-  async platformIds({ country, platforms }: PlatformSearch): Promise<number[]> {
+  async platformIds({ country, platforms }: PlatformSearch): Promise<number[] | undefined> {
+    const known = await this.inCountry(country);
+    return known && platforms.flatMap((name) => known.ids.get(name) ?? []);
+  }
+
+  /** Asked of TMDB once a day for each country. */
+  private async inCountry(country: string) {
     const token = process.env.TMDB_READ_TOKEN;
-    if (!token) return [];
-    let known = this.idsByCountry.get(country);
-    if (!known || known.until < Date.now()) {
-      const url = new URL('https://api.themoviedb.org/3/watch/providers/movie');
-      url.searchParams.set('watch_region', country);
-      const response = await fetchRetrying(url, token);
-      if (!response?.ok) throw new BadGatewayException('The film database is not responding.');
-      const { results } = (await response.json()) as { results: (TmdbProvider & { provider_id: number })[] };
-      const ids = new Map<string, number[]>();
-      for (const provider of results) {
-        const name = platformName(provider.provider_name);
-        ids.set(name, [...(ids.get(name) ?? []), provider.provider_id]);
-      }
-      known = { ids, until: Date.now() + KEEP_MS };
-      if (this.idsByCountry.size >= MAX_CACHED) this.idsByCountry.clear();
-      this.idsByCountry.set(country, known);
+    if (!token) return undefined;
+    const cached = this.byCountry.get(country);
+    if (cached && cached.until > Date.now()) return cached;
+
+    const url = new URL('https://api.themoviedb.org/3/watch/providers/movie');
+    url.searchParams.set('watch_region', country);
+    const response = await fetchRetrying(url, token);
+    if (!response?.ok) throw new BadGatewayException('The film database is not responding.');
+    const { results } = (await response.json()) as {
+      results: (TmdbProvider & { provider_id: number; display_priorities?: Record<string, number> })[];
+    };
+    const ids = new Map<string, number[]>();
+    for (const provider of results) {
+      const name = platformName(provider.provider_name);
+      ids.set(name, [...(ids.get(name) ?? []), provider.provider_id]);
     }
-    return platforms.flatMap((name) => known.ids.get(name) ?? []);
+    const list = platforms(
+      results
+        // JustWatch lists its own guide among the platforms.
+        .filter((provider) => !/^justwatch/i.test(provider.provider_name))
+        .map((provider) => ({ ...provider, display_priority: provider.display_priorities?.[country] })),
+    );
+    const known = { ids, list, until: Date.now() + KEEP_MS };
+    this.byCountry.set(country, known);
+    return known;
   }
 
   /** The countries JustWatch covers, as ISO codes such as 'FR'. Empty without a token. */

@@ -2,7 +2,7 @@ import { BadRequestException, Controller, Get, Query } from '@nestjs/common';
 import { TRANSLATIONS, type FilmSearchResult, type FilmTranslation, type TranslationLanguage } from './film.js';
 import { FilmsService, WELL_KNOWN_KINDS, type WellKnownKind } from './films.service.js';
 import { GENRE_NAMES } from './tmdb-genres.js';
-import type { WatchOptions } from './watch.js';
+import type { Platform, WatchOptions } from './watch.js';
 import { WatchService } from './watch.service.js';
 
 /** Enough for a screenful, and a limit on what one request asks of TMDB. */
@@ -72,10 +72,20 @@ export class FilmsController {
   /** GET /api/films/watch?country=FR&ids=11,12: where each film can be watched in that country. */
   @Get('watch')
   whereToWatch(@Query('country') country: unknown, @Query('ids') ids: unknown): Promise<Record<number, WatchOptions>> {
+    return this.watch.options(this.ids(ids), this.country(country));
+  }
+
+  /** GET /api/films/platforms?country=FR: the platforms to choose from, best known first. */
+  @Get('platforms')
+  platforms(@Query('country') country: unknown): Promise<Platform[]> {
+    return this.watch.platforms(this.country(country));
+  }
+
+  private country(country: unknown): string {
     if (typeof country !== 'string' || !/^[A-Z]{2}$/.test(country)) {
       throw new BadRequestException('Country must be a code such as FR.');
     }
-    return this.watch.options(this.ids(ids), country);
+    return country;
   }
 
   /** Film ids from "11,12", at most MAX_IDS. Sample films have negative ids and are left out. */

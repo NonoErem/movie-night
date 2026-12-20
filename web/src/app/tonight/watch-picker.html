@@ -12,34 +12,25 @@
     </select>
   </label>
 
-  @if (platforms().stream.length || platforms().shops.length) {
+  @if (platforms().length) {
     <p class="muted">{{ i18n.text().tickPlatforms }}</p>
-    @for (group of [
-      { title: i18n.text().subscriptions, list: platforms().stream },
-      { title: i18n.text().shops, list: platforms().shops },
-    ]; track group.title) {
-      @if (group.list.length) {
-        <h4>{{ group.title }}</h4>
-        <div class="platforms">
-          @for (platform of group.list; track platform.name) {
-            <button
-              type="button"
-              [attr.aria-pressed]="where.platforms().has(platform.name)"
-              (click)="where.toggle(platform.name)"
-            >
-              @if (platform.logoUrl) {
-                <img [src]="platform.logoUrl" alt="" width="20" height="20" />
-              }
-              {{ platform.name }}
-            </button>
+    <div class="platforms">
+      @for (platform of platforms(); track platform.name) {
+        <button
+          type="button"
+          [attr.aria-pressed]="where.platforms().has(platform.name)"
+          (click)="where.toggle(platform.name)"
+        >
+          @if (platform.logoUrl) {
+            <img [src]="platform.logoUrl" alt="" width="20" height="20" />
           }
-        </div>
+          {{ platform.name }}
+        </button>
       }
-    }
-    <label class="only">
-      <input type="checkbox" [checked]="where.only()" [disabled]="!where.sorting()" (change)="setOnly($event)" />
-      {{ i18n.text().onlyOurPlatforms }}
-    </label>
+      @if (hasMore()) {
+        <button type="button" class="all" (click)="all.set(true)">{{ i18n.text().allPlatforms }}</button>
+      }
+    </div>
   }
 
   <p class="muted credit">

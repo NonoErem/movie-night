@@ -33,16 +33,16 @@ export class VoteController {
   @Post()
   async start(
     @Req() { email }: { email?: string },
-    @Body() body?: { members?: unknown; first?: unknown; only?: unknown; country?: unknown; platforms?: unknown },
+    @Body() body?: { members?: unknown; country?: unknown; platforms?: unknown },
   ): Promise<VoteState> {
-    const preference = { first: body?.first, only: body?.only, on: platformSearch(body?.country, body?.platforms) };
-    if (!email) return this.votes.start(body?.members, undefined, preference);
+    const on = platformSearch(body?.country, body?.platforms);
+    if (!email) return this.votes.start(body?.members, undefined, on);
     // Someone without an account cannot vote, so the vote must not wait for them.
     const library = await this.library.get();
     if (Array.isArray(body?.members)) this.library.checkVisible(library, body.members as string[], email);
     const { owners = {} } = library;
     const withAccount = new Set(Object.values(owners));
-    return this.votes.start(body?.members, (id) => withAccount.has(id), preference);
+    return this.votes.start(body?.members, (id) => withAccount.has(id), on);
   }
 
   @Put('choices/:memberId')

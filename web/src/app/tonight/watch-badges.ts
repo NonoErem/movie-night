@@ -15,7 +15,7 @@ import { WhereToWatchService } from './where-to-watch.service';
 export class WatchBadges {
   readonly filmId = input.required<number>();
   readonly compact = input(false);
-  protected readonly where = inject(WhereToWatchService);
+  private readonly where = inject(WhereToWatchService);
   protected readonly i18n = inject(LanguageService);
 
   protected readonly options = computed(() => this.where.options(this.filmId()));
