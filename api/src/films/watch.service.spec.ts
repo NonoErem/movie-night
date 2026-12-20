@@ -83,21 +83,25 @@ describe('WatchService', () => {
     vi.stubEnv('TMDB_READ_TOKEN', '');
     expect(await service.options([1], 'FR')).toEqual({});
     expect(await service.countries()).toEqual([]);
+    expect(await service.platforms('FR')).toEqual([]);
+    expect(await service.platformIds({ country: 'FR', platforms: ['Netflix'] })).toBeUndefined();
   });
 
-  it('finds TMDB\'s ids for the platforms, every variant included, once a day', async () => {
+  it('lists a country\'s platforms, best known first, and finds their TMDB ids, once a day', async () => {
     const fake = vi.fn(async (_url: URL) =>
       Response.json({
         results: [
-          { provider_id: 8, provider_name: 'Netflix' },
-          { provider_id: 1796, provider_name: 'Netflix Standard with Ads' },
-          { provider_id: 381, provider_name: 'Canal+' },
-          { provider_id: 58, provider_name: 'Canal VOD' },
+          { provider_id: 58, provider_name: 'Canal VOD', display_priorities: { FR: 17 } },
+          { provider_id: 2285, provider_name: 'JustWatch TV Free', display_priorities: { FR: 4 } },
+          { provider_id: 8, provider_name: 'Netflix', display_priorities: { FR: 0, US: 9 } },
+          { provider_id: 1796, provider_name: 'Netflix Standard with Ads', display_priorities: { FR: 60 } },
+          { provider_id: 381, provider_name: 'Canal+', display_priorities: { FR: 8 } },
         ],
       }),
     );
     vi.stubGlobal('fetch', fake);
 
+    expect((await service.platforms('FR')).map((p) => p.name)).toEqual(['Netflix', 'Canal+', 'Canal VOD']);
     expect(await service.platformIds({ country: 'FR', platforms: ['Netflix', 'Canal VOD', 'Nowhere'] })).toEqual([
       8, 1796, 58,
     ]);
@@ -118,6 +122,7 @@ describe('WatchService', () => {
   it('gives each platform one name', () => {
     expect(platformName('Netflix basic with Ads')).toBe('Netflix');
     expect(platformName('HBO Max Amazon Channel')).toBe('HBO Max');
+    expect(platformName('Cine+ OCS Amazon Channel ')).toBe('Cine+ OCS');
     expect(platformName('Canal VOD')).toBe('Canal VOD');
   });
 });

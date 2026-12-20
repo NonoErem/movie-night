@@ -115,14 +115,13 @@ You get up to ten films ranked, best first, with the reasons. Films on your watc
 advantage, and films in a genre someone dislikes rank lower. Films marked **New for you** are not on it: add the ones you like.
 Watchlist films someone would probably dislike are listed under **Not tonight**.
 
-**Where can you watch?** Choose your country (France at first) and tick the platforms you use, such as
-Netflix, Canal+ or Canal VOD. Only the platforms tonight's films are on are listed. Films on your platforms
-then come first, and the others are marked **Not on your platforms**; tick **Only films on our platforms**
-to hide them. When fewer than five suggestions are on your platforms, click **Find more films on our
-platforms**: new films then come only from your platforms, and watchlist films that are on none of them are
-left out; **Back to the usual suggestions** undoes it. Each film shows the logos of the subscriptions it is in and of your rental shops, with a link
-to all the other sites. Your choice is remembered on that device. The data comes from JustWatch through TMDB,
-needs a TMDB key, and can be a few days behind when a film leaves a platform.
+**Where can you watch?** Before the films, choose your country (France at first) and tick the platforms you
+use, such as Netflix or Canal VOD (**Show all platforms** lists the less known ones). Only films on those
+platforms are then suggested and put to the vote, from your watchlist or new. Tick none to see films from
+anywhere. Rental shops rent almost everything, so ticking one leaves many films in. Each film shows the logos
+of the subscriptions it is in and of your rental shops, with a link to all the other sites. Your choice is
+remembered on that device. The data comes from JustWatch through TMDB, needs a TMDB key, and can be a few days
+behind when a film leaves a platform.
 
 Tips for better suggestions:
 
@@ -134,9 +133,8 @@ Tips for better suggestions:
 
 1. On **Tonight**, choose who is watching, then click **Start a vote** (shown when there are
    at least two suggestions). The top five are on the ballot, including at least
-   one new film when there is one. With platforms ticked, the ballot follows the same order: films on
-   your platforms first, or only those, and it is made from the films found on your platforms when you
-   asked for more.
+   one new film when there is one. With platforms ticked, only films on them
+   are on the ballot.
 2. Each voter opens **Tonight**, chooses their name next to **I am:** and picks a film.
    You can change your pick until the last person has voted.
 3. The winner appears on every screen. A tie goes to the film suggested higher.

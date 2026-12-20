@@ -12,26 +12,16 @@
   }
 </div>
 
-@if (results.error()) {
+<app-watch-picker />
+
+@if (watching().size && settling()) {
+  <p class="muted status">{{ i18n.text().thinking }}</p>
+} @else if (results.error()) {
   <p role="alert">{{ i18n.text().suggestionsFailed }}</p>
 } @else if (results.isLoading()) {
   <p class="muted status">{{ i18n.text().thinking }}</p>
 } @else if (watching().size && results.hasValue()) {
-  @if (results.value().suggestions.length) {
-    <app-watch-picker [filmIds]="filmIds()" />
-  }
-  @if (offerMore()) {
-    <div class="more">
-      <p>{{ i18n.text().fewOnOurPlatforms(onOurs()) }}</p>
-      <button type="button" (click)="wider.set(true)">{{ i18n.text().findMore }}</button>
-    </div>
-  } @else if (wider() && where.sorting()) {
-    <div class="more">
-      <p class="muted">{{ i18n.text().fromOurPlatforms }}</p>
-      <button type="button" class="link" (click)="wider.set(false)">{{ i18n.text().usualSuggestions }}</button>
-    </div>
-  }
-  @if (shown().length > 1) {
+  @if (results.value().suggestions.length > 1) {
     <button type="button" class="primary vote" (click)="startVote()">{{ i18n.text().startVote }}</button>
   }
   @if (voteError()) {
@@ -39,7 +29,7 @@
   }
 
   <ol>
-    @for (suggestion of shown(); track suggestion.film.id; let best = $first) {
+    @for (suggestion of results.value().suggestions; track suggestion.film.id; let best = $first) {
       <li>
         @if (best) {
           <p class="label">{{ i18n.text().bestMatch }}</p>
@@ -60,12 +50,9 @@
         </app-film-card>
       </li>
     } @empty {
-      <li>{{ hidden() ? i18n.text().noneOnOurPlatforms : i18n.text().noSuggestion }}</li>
+      <li>{{ where.platforms().size ? i18n.text().noneOnOurPlatforms : i18n.text().noSuggestion }}</li>
     }
   </ol>
-  @if (hidden()) {
-    <p class="muted">{{ i18n.text().hiddenFilms(hidden()) }}</p>
-  }
 
   @if (results.value().ruledOut.length) {
     <h3>{{ i18n.text().notTonight }}</h3>

@@ -121,7 +121,7 @@ export class FilmsService {
   /**
    * Films to suggest from: popular ones in the given genres, or the samples without a token. With
    * `on`, only films on those platforms (TMDB ids) in that country, and in any genre too, so there is
-   * more to choose from.
+   * enough to choose from.
    */
   async discover(genres: string[], on?: { country: string; platformIds: number[] }): Promise<Film[]> {
     const token = process.env.TMDB_READ_TOKEN;
@@ -139,7 +139,7 @@ export class FilmsService {
       }
       return url;
     };
-    if (!on?.platformIds.length) return this.fetchTmdb(url(true), token);
+    if (!on) return this.fetchTmdb(url(true), token);
     const [liked, any] = await Promise.all([this.fetchTmdb(url(true), token), this.fetchTmdb(url(false), token)]);
     return [...new Map([...liked, ...any].map((film) => [film.id, film])).values()];
   }
