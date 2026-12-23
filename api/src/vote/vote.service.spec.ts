@@ -7,7 +7,7 @@ import type { TasteService } from '../taste/taste.service.js';
 import { RecommendationsService } from '../recommendations/recommendations.service.js';
 import { VoteService, type VoteState } from './vote.service.js';
 
-const film = (id: number, title: string) => ({ id, title, year: 2000, overview: '', genres: [] });
+const film = (id: number, title: string, genres: string[] = []) => ({ id, title, year: 2000, overview: '', genres });
 const library = {
   members: [{ id: 's', name: 'Sam' }, { id: 'a', name: 'Alex' }],
   entries: [film(1, 'Alpha'), film(2, 'Beta')].map((f) => ({ film: f, onWatchlist: true, ratings: {} })),
@@ -179,12 +179,41 @@ describe('VoteService with new films', () => {
 
     // Neither the film elsewhere, nor the one TMDB could not answer for.
     expect(state.vote?.films.map((f) => f.title)).toEqual(['On Netflix', 'Found on Netflix']);
-    expect(discover).toHaveBeenCalledWith([], { country: 'FR', platformIds: [8] });
+    expect(discover).toHaveBeenCalledWith([], { country: 'FR', platformIds: [8] }, []);
 
     // On a platform the country does not have, or with TMDB down, films from elsewhere are not offered.
     platformIds.mockResolvedValueOnce([]);
     await expect(votes.start(['s'], undefined, { country: 'FR', platforms: ['Hulu'] })).rejects.toThrow('nothing to vote on');
     platformIds.mockRejectedValueOnce(new Error('not responding'));
     await expect(votes.start(['s'], undefined, { country: 'FR', platforms: ['Netflix'] })).rejects.toThrow('not responding');
+  });
+
+  it('leaves out the genres nobody wants tonight, without touching anyone\'s tastes', async () => {
+    const sam = { id: 's', name: 'Sam' };
+    const liked = (f: ReturnType<typeof film>) => ({ film: f, onWatchlist: false, ratings: { s: 6 } });
+    const entries = [
+      liked(film(1, 'Seen cartoon', ['Animation'])),
+      liked(film(2, 'Seen comedy', ['Comedy'])),
+      ...[film(3, 'Cartoon', ['Animation', 'Family']), film(4, 'Comedy', ['Comedy']), film(5, 'Family drama', ['Family', 'Drama'])].map(
+        (f) => ({ film: f, onWatchlist: true, ratings: {} }),
+      ),
+    ];
+    const discover = vi.fn(async () => [film(50, 'New cartoon', ['Animation']), film(51, 'New thriller', ['Thriller'])]);
+    const data = { members: [sam], entries };
+    const votes = new VoteService(
+      new RecommendationsService(
+        { get: () => data } as unknown as LibraryService,
+        { discover } as unknown as FilmsService,
+        { vectors: async () => new Map() } as unknown as EmbeddingsService,
+        { predict: async () => new Map() } as unknown as TasteService,
+      ),
+    );
+
+    const state = await votes.start(['s'], undefined, undefined, ['Animation']);
+
+    expect(state.vote?.films.map((f) => f.title).sort()).toEqual(['Comedy', 'Family drama', 'New thriller']);
+    // Animation, though liked, is not asked for, and TMDB is told to leave it out.
+    expect(discover).toHaveBeenCalledWith(['Comedy'], undefined, ['Animation']);
+    expect(data.entries[0].ratings).toEqual({ s: 6 });
   });
 });

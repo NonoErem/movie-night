@@ -13,6 +13,7 @@
 </div>
 
 <app-watch-picker />
+<app-genre-picker [(leftOut)]="leftOut" />
 
 @if (watching().size && settling()) {
   <p class="muted status">{{ i18n.text().thinking }}</p>
@@ -50,7 +51,15 @@
         </app-film-card>
       </li>
     } @empty {
-      <li>{{ where.platforms().size ? i18n.text().noneOnOurPlatforms : i18n.text().noSuggestion }}</li>
+      <li>
+        {{
+          where.platforms().size
+            ? i18n.text().noneOnOurPlatforms
+            : leftOut().size
+              ? i18n.text().noneWithoutGenres
+              : i18n.text().noSuggestion
+        }}
+      </li>
     }
   </ol>
 

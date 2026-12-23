@@ -86,6 +86,11 @@ describe('Library API (e2e)', () => {
     const res = await http().get(`/api/recommendations?members=${memberId}`).expect(200);
     expect(res.body.suggestions[0].film.title).toBe('Spirited Away');
     await http().get('/api/recommendations').expect(400);
+    // Not in the mood for animation tonight.
+    const tonight = await http().get(`/api/recommendations?members=${memberId}&without=Animation,Horror`).expect(200);
+    expect(tonight.body.suggestions.map((s: { film: { title: string } }) => s.film.title)).not.toContain('Spirited Away');
+    await http().get(`/api/recommendations?members=${memberId}&without=Cartoons`).expect(400);
+    await http().post('/api/vote').send({ members: [memberId], without: ['Cartoons'] }).expect(400);
   });
 
   it('runs a vote from start to winner', async () => {

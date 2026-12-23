@@ -1,0 +1,17 @@
+<details>
+  <summary>
+    {{ i18n.text().skipGenres }}
+    @if (summary()) {
+      <span class="muted">{{ i18n.text().without(summary()) }}</span>
+    }
+  </summary>
+
+  <p class="muted">{{ i18n.text().skipGenresHint }}</p>
+  <div class="genres">
+    @for (genre of genres(); track genre.name) {
+      <button type="button" [attr.aria-pressed]="leftOut().has(genre.name)" (click)="toggle(genre.name)">
+        {{ genre.label }}
+      </button>
+    }
+  </div>
+</details>

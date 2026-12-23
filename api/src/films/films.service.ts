@@ -121,9 +121,13 @@ export class FilmsService {
   /**
    * Films to suggest from: popular ones in the given genres, or the samples without a token. With
    * `on`, only films on those platforms (TMDB ids) in that country, and in any genre too, so there is
-   * enough to choose from.
+   * enough to choose from. Films of a genre in `without` are left out.
    */
-  async discover(genres: string[], on?: { country: string; platformIds: number[] }): Promise<Film[]> {
+  async discover(
+    genres: string[],
+    on?: { country: string; platformIds: number[] },
+    without: string[] = [],
+  ): Promise<Film[]> {
     const token = process.env.TMDB_READ_TOKEN;
     if (!token) return SAMPLE_FILMS;
 
@@ -133,6 +137,8 @@ export class FilmsService {
       url.searchParams.set('vote_count.gte', on ? '200' : '500');
       // "|" means any of these genres, or platforms.
       if (withGenres && genres.length) url.searchParams.set('with_genres', genreIds(genres).join('|'));
+      // "," means none of these genres.
+      if (without.length) url.searchParams.set('without_genres', genreIds(without).join(','));
       if (on) {
         url.searchParams.set('watch_region', on.country);
         url.searchParams.set('with_watch_providers', on.platformIds.join('|'));

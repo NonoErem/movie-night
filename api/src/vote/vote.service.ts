@@ -58,14 +58,16 @@ export class VoteService {
 
   /**
    * `mayVote` leaves out viewers who cannot vote. Their tastes still count. `on` keeps the ballot to
-   * films on the family's platforms, as the suggestions on screen.
+   * films on the family's platforms, and `without` leaves out tonight's unwanted genres, as the
+   * suggestions on screen.
    */
   async start(
     memberIds: unknown,
     mayVote: (id: string) => boolean = () => true,
     on?: PlatformSearch,
+    without: string[] = [],
   ): Promise<VoteState> {
-    const { viewers, suggestions } = await this.recommendations.forMembers(memberIds, undefined, on);
+    const { viewers, suggestions } = await this.recommendations.forMembers(memberIds, undefined, on, without);
     const voters = viewers.filter((viewer) => mayVote(viewer.id));
     if (!voters.length) {
       throw new BadRequestException('Nobody watching has signed in yet, so nobody can vote.');

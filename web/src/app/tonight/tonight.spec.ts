@@ -152,6 +152,43 @@ describe('Tonight: starting a vote', () => {
       });
     });
 
+    it('leaves out tonight the genres nobody feels like, with the platforms', async () => {
+      const { http, click, settle, element } = await start();
+      await click('Sam');
+      http.expectOne('/api/recommendations?members=a').flush({ suggestions: [], ruledOut: [] });
+      await settle();
+      expect(element.querySelector('ol li')!.textContent!.trim()).toContain('No suggestion');
+
+      await click('Animation');
+      await click('Horror');
+      await click('Netflix');
+      await settle(700);
+      http
+        .expectOne('/api/recommendations?members=a&country=FR&platforms=Netflix&without=Animation%2CHorror')
+        .flush({ suggestions: [suggestion(1, 'Heat'), suggestion(2, 'Up')], ruledOut: [] });
+      await settle();
+      expect(element.querySelector('app-genre-picker summary')!.textContent).toContain('without Animation, Horror');
+
+      await click('Start a vote');
+      expect(http.expectOne('/api/vote').request.body).toEqual({
+        members: ['a'],
+        country: 'FR',
+        platforms: ['Netflix'],
+        without: ['Animation', 'Horror'],
+      });
+
+      // Without platforms, the empty list says the genres are the reason.
+      await click('Netflix');
+      await settle(700);
+      http
+        .expectOne('/api/recommendations?members=a&without=Animation%2CHorror')
+        .flush({ suggestions: [], ruledOut: [] });
+      await settle();
+      expect(element.querySelector('ol li')!.textContent!.trim()).toBe('No film to suggest without those genres. Untick one.');
+      // Not saved: only the platforms are remembered.
+      expect(JSON.stringify({ ...localStorage })).not.toContain('Animation');
+    });
+
     it('waits for the last tick, hiding the films of the previous choice', async () => {
       const { http, click, settle, element } = await start();
       await click('Sam');

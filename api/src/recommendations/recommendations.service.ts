@@ -26,12 +26,14 @@ export class RecommendationsService {
 
   /**
    * `method` set to "genres" leaves Gemini out, to compare the two. `on` only
-   * suggests films on the family's platforms, from the watchlist or new.
+   * suggests films on the family's platforms, from the watchlist or new. Films of a genre in
+   * `without` are left out tonight; the viewers' tastes stay as they are.
    */
   async forMembers(
     memberIds: unknown,
     method?: string,
     on?: PlatformSearch,
+    without: string[] = [],
   ): Promise<Recommendations & { viewers: Member[] }> {
     const saved = await this.library.get();
     const viewers = Array.isArray(memberIds)
@@ -49,7 +51,9 @@ export class RecommendationsService {
         onWatchlist: wanters(e, everybody).some((id) => viewers.some((v) => v.id === id)),
       })),
     };
-    const { catalogue, keep } = await this.catalogue(library, likedGenres(library, viewers), on);
+    const liked = likedGenres(library, viewers).filter((genre) => !without.includes(genre));
+    const { catalogue, keep: onPlatforms = () => true } = await this.catalogue(library, liked, on, without);
+    const keep = (film: Film) => !film.genres.some((genre) => without.includes(genre)) && onPlatforms(film);
     const films = [...library.entries.map((e) => e.film), ...catalogue];
     const unique = [...new Map(films.map((film) => [film.id, film])).values()];
     const vectors = method === 'genres' ? undefined : await this.embeddings.vectors(unique);
@@ -68,13 +72,14 @@ export class RecommendationsService {
     library: Library,
     genres: string[],
     on?: PlatformSearch,
+    without: string[] = [],
   ): Promise<{ catalogue: Film[]; keep?: (film: Film) => boolean }> {
     const platformIds = on && (await this.watch?.platformIds(on));
     // If the film database is down, the watchlist still works.
-    if (!on || !this.watch || !platformIds) return { catalogue: await this.films.discover(genres).catch(() => []) };
+    if (!on || !this.watch || !platformIds) return { catalogue: await this.films.discover(genres, undefined, without).catch(() => []) };
 
     // Here a failure is told instead: films from anywhere would not be what was asked for.
-    const catalogue = platformIds.length ? await this.films.discover(genres, { country: on.country, platformIds }) : [];
+    const catalogue = platformIds.length ? await this.films.discover(genres, { country: on.country, platformIds }, without) : [];
     const options = await this.watch.options(
       library.entries.map((e) => e.film.id).filter((id) => id > 0),
       on.country,

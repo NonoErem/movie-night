@@ -85,7 +85,8 @@ web/src/app/
     our-films.ts             "Our films" page
   tonight/                   "Tonight" page and the live vote panel; where-to-watch.service.ts keeps the country,
                              the family's platforms (localStorage) and each film's options; watch-picker and
-                             watch-badges show them
+                             watch-badges show them; genre-picker holds the genres left out tonight
+                             (in memory only)
   profile/                   "Taste" page: rate films one at a time until 10 are rated; taste-learning.ts mixes
                              famous, less famous, world cinema and one-genre-at-a-time films, brings little-seen
                              genres forward, allows two films per saga and ranks kinds of film skipped twice or
@@ -181,10 +182,10 @@ Returning the whole library keeps the code simple. It would be wasteful with tho
 | `PUT /api/library/films/:filmId/ratings/:memberId` | `{ film, stars }`, `null` removes | Library |
 | `DELETE /api/library/members/:memberId/ratings` | none; only as yourself. Removes all your ratings and notes, keeps your watchlist | Library |
 | `PUT /api/library/films/:filmId/notes/:memberId` | `{ film, note }`, `null` or empty removes | Library |
-| `GET /api/recommendations` | `?members=id1,id2`, optional `&method=genres`, optional `&country=FR&platforms=Netflix,Canal%2B`: only films on those platforms: new ones through TMDB `with_watch_providers` (every variant's id), library ones when TMDB says they are on one; `502` if TMDB is down, rather than films from anywhere | `{ suggestions, ruledOut }` |
+| `GET /api/recommendations` | `?members=id1,id2`, optional `&method=genres`, optional `&country=FR&platforms=Netflix,Canal%2B`: only films on those platforms: new ones through TMDB `with_watch_providers` (every variant's id), library ones when TMDB says they are on one; `502` if TMDB is down, rather than films from anywhere; optional `&without=Animation,Horror`: leaves films of those TMDB genres out (TMDB `without_genres` for new ones), without changing anyone's tastes; `400` for a name that is not a genre | `{ suggestions, ruledOut }` |
 | `GET /api/vote` | | `{ vote }`, `null` if none |
 | `GET /api/vote/events` | | Stream of `{ vote }` |
-| `POST /api/vote` | `{ members: [id], country?, platforms?: [name] }`: `country` and `platforms` make the suggestions as `GET /api/recommendations` does with them | `{ vote }`, replaces any running vote |
+| `POST /api/vote` | `{ members: [id], country?, platforms?: [name], without?: [genre] }`: `country`, `platforms` and `without` make the suggestions as `GET /api/recommendations` does with them | `{ vote }`, replaces any running vote |
 | `PUT /api/vote/choices/:memberId` | `{ filmId }` | `{ vote }` |
 | `DELETE /api/vote` | | `{ vote: null }` |
 
