@@ -1,0 +1,7 @@
+:host { display: block; margin-top: 0.75rem; }
+details { background: var(--surface); border-radius: var(--radius); padding: 0.6rem 0.9rem; }
+summary { cursor: pointer; font-weight: 600; }
+summary .muted { font-weight: normal; margin-left: 0.35rem; }
+.genres { margin-top: 0.5rem; display: flex; flex-wrap: wrap; gap: 0.4rem; }
+.genres button { font-size: 0.85rem; padding: 0.3rem 0.6rem; }
+.genres button[aria-pressed='true'] { text-decoration: line-through; }

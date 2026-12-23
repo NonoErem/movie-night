@@ -123,6 +123,10 @@ of the subscriptions it is in and of your rental shops, with a link to all the o
 remembered on that device. The data comes from JustWatch through TMDB, needs a TMDB key, and can be a few days
 behind when a film leaves a platform.
 
+**Not in the mood for…** You can like animation and still not want a cartoon tonight. Open this panel and tap
+the genres nobody feels like, such as Animation or Horror: films of those genres are left out of tonight's
+suggestions and vote. It changes nobody's tastes, and it is forgotten when you leave the page.
+
 Tips for better suggestions:
 
 - Each person should rate around ten films, across different genres.

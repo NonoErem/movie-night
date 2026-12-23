@@ -127,6 +127,10 @@ const EN = {
   allPlatforms: 'Show all platforms',
   tickPlatforms: 'Tick the platforms you use: only films on them are suggested. Tick none to see films from anywhere.',
   noneOnOurPlatforms: 'No film to suggest on your platforms. Tick another one.',
+  skipGenres: 'Not in the mood for…',
+  skipGenresHint: 'Tap the genres nobody feels like tonight. It only counts for tonight: nobody’s tastes change.',
+  without: (genres: string) => `without ${genres}`,
+  noneWithoutGenres: 'No film to suggest without those genres. Untick one.',
   rentOrBuyOn: (count: number) => `Rent or buy on ${count} site${count === 1 ? '' : 's'}`,
   rentOrBuyElsewhere: (count: number) => `or ${count} other site${count === 1 ? '' : 's'}`,
   rent: 'rent',
@@ -193,6 +197,7 @@ const FR_ERRORS: Record<string, string> = {
   'Only the person who made this group can delete it.': 'Seule la personne qui a créé ce groupe peut le supprimer.',
   'Unknown group.': 'Groupe inconnu.',
   'Unknown film.': 'Film inconnu.',
+  'Choose genres from the list to leave out tonight.': 'Choisissez dans la liste les genres à éviter ce soir.',
   'Choose a country and platforms to look for films on.':
     'Choisissez un pays et des plateformes où chercher des films.',
   'Choose who you are first.': 'Choisissez d’abord qui vous êtes.',
@@ -343,6 +348,11 @@ const FR: Messages = {
   tickPlatforms:
     'Cochez vos plateformes : seuls leurs films sont proposés. Ne cochez rien pour voir des films de partout.',
   noneOnOurPlatforms: 'Aucun film à proposer sur vos plateformes. Cochez-en une autre.',
+  skipGenres: 'Pas envie de…',
+  skipGenresHint:
+    'Touchez les genres dont personne n’a envie ce soir. Cela ne vaut que pour ce soir : les goûts de chacun ne changent pas.',
+  without: (genres) => `sans ${genres}`,
+  noneWithoutGenres: 'Aucun film à proposer sans ces genres. Retirez-en un.',
   rentOrBuyOn: (count) => `À louer ou acheter sur ${count} site${count === 1 ? '' : 's'}`,
   rentOrBuyElsewhere: (count) => `ou ${count} autre${count === 1 ? '' : 's'} site${count === 1 ? '' : 's'}`,
   rent: 'location',

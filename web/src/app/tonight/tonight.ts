@@ -6,17 +6,24 @@ import { LanguageService } from '../i18n/language.service';
 import { Reason } from '../i18n/messages';
 import { FilmCard } from '../library/film-card';
 import { LibraryService } from '../library/library.service';
+import { GenrePicker } from './genre-picker';
 import { VotePanel } from './vote-panel';
 import { WatchBadges } from './watch-badges';
 import { WatchPicker } from './watch-picker';
 import { WhereToWatchService } from './where-to-watch.service';
 
-/** Waited after a platform is ticked, so ticking three asks for suggestions once. */
+/** Waited after a platform or genre is ticked, so ticking three asks for suggestions once. */
 const SETTLE_MS = 700;
 
 interface PlatformSearch {
   country: string;
   platforms: string[];
+}
+
+/** What the suggestions are made from: the platforms, and the genres left out tonight. */
+interface Wanted {
+  on?: PlatformSearch;
+  without: string[];
 }
 
 interface Recommendations {
@@ -26,7 +33,7 @@ interface Recommendations {
 
 @Component({
   selector: 'app-tonight',
-  imports: [FilmCard, VotePanel, WatchBadges, WatchPicker],
+  imports: [FilmCard, GenrePicker, VotePanel, WatchBadges, WatchPicker],
   templateUrl: './tonight.html',
   styleUrl: './tonight.scss',
 })
@@ -39,15 +46,19 @@ export class Tonight {
   private readonly ids = computed(() => [...this.watching()].sort().join(','));
 
   protected readonly where = inject(WhereToWatchService);
-  /** The platforms ticked now. Undefined without any: films from anywhere are then suggested. */
-  private readonly ticked = computed<PlatformSearch | undefined>(
-    () =>
-      this.where.platforms().size
+  /** Genres nobody feels like tonight. Kept only while the page is open. */
+  protected readonly leftOut = signal<ReadonlySet<string>>(new Set());
+  /** What is ticked now. Without platforms, films from anywhere are suggested. */
+  private readonly ticked = computed<Wanted>(
+    () => ({
+      on: this.where.platforms().size
         ? { country: this.where.country(), platforms: [...this.where.platforms()].sort() }
         : undefined,
+      without: [...this.leftOut()].sort(),
+    }),
     { equal: (a, b) => JSON.stringify(a) === JSON.stringify(b) },
   );
-  /** The platforms the suggestions on screen, and so the vote, are made from. */
+  /** What the suggestions on screen, and so the vote, are made from. */
   private readonly search = signal(this.ticked());
   /** True while waiting for the last tick. */
   protected readonly settling = computed(() => this.search() !== this.ticked());
@@ -55,12 +66,11 @@ export class Tonight {
   /** Stays idle until somebody is selected. Reloads when ratings, the watchlist or the platform search change. */
   protected readonly results = httpResource<Recommendations>(() => {
     this.library.entries();
-    const search = this.search();
-    const on = search
-      ? `&country=${search.country}&platforms=${encodeURIComponent(search.platforms.join(','))}`
-      : '';
+    const { on, without } = this.search();
+    const where = on ? `&country=${on.country}&platforms=${encodeURIComponent(on.platforms.join(','))}` : '';
+    const genres = without.length ? `&without=${encodeURIComponent(without.join(','))}` : '';
     return this.ids()
-      ? { url: `/api/recommendations?members=${encodeURIComponent(this.ids())}${on}` }
+      ? { url: `/api/recommendations?members=${encodeURIComponent(this.ids())}${where}${genres}` }
       : undefined;
   });
 
@@ -83,10 +93,12 @@ export class Tonight {
     });
   }
 
-  /** The ballot is made from the same platforms as the suggestions on screen. */
+  /** The ballot is made from the same platforms and genres as the suggestions on screen. */
   protected startVote(): void {
     this.voteError.set('');
-    this.http.post('/api/vote', { members: [...this.watching()], ...this.search() }).subscribe({
+    const { on, without } = this.search();
+    const body = { members: [...this.watching()], ...on, ...(without.length ? { without } : {}) };
+    this.http.post('/api/vote', body).subscribe({
       error: (response: HttpErrorResponse) =>
         this.voteError.set(response.error?.message ?? 'Could not reach the API.'),
     });

@@ -42,6 +42,18 @@ describe('FilmsService', () => {
     const url = fake.mock.calls[0][0] as URL;
     expect(url.pathname).toBe('/3/discover/movie');
     expect(url.searchParams.get('with_genres')).toBe('35|80');
+    expect(url.searchParams.get('without_genres')).toBeNull();
+  });
+
+  it('leaves out the genres nobody wants tonight', async () => {
+    vi.stubEnv('TMDB_READ_TOKEN', 'test-token');
+    const fake = vi.fn(async (_url: URL) => Response.json({ results: [] }));
+    vi.stubGlobal('fetch', fake);
+
+    await service.discover(['Comedy'], { country: 'FR', platformIds: [8] }, ['Animation', 'Horror']);
+
+    // Both the liked genres and the any-genre lists.
+    expect(fake.mock.calls.map(([url]) => url.searchParams.get('without_genres'))).toEqual(['16,27', '16,27']);
   });
 
   it('discovers films on the family\'s platforms, in the liked genres and in any genre', async () => {
